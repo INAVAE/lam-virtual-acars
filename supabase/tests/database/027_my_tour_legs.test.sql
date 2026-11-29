@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(11);
+select plan(14);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000ac3', 'c@mtl.test', '{"display_name":"Admin C"}'),
@@ -28,7 +28,8 @@ select t.x, m.uid, m.roles::airline_role[], 'active'::membership_status
   from t, (values ('00000000-0000-0000-0000-000000000ac3'::uuid, '{airline_admin}'), ('00000000-0000-0000-0000-000000000ad4'::uuid, '{pilot}'),
                   ('00000000-0000-0000-0000-000000000ae5'::uuid, '{pilot}')) as m(uid, roles);
 insert into aircraft (airline_id, aircraft_type_id, registration, base_airport_id, current_airport_id)
-select x, b738, 'XA-TN1', mmmx, mmmx from t;
+select x, b738, 'XA-TN1', mmmx, mmmx from t union all
+select x, (select id from aircraft_types where icao_code = 'A320'), 'XA-TN2', mmmx, mmmx from t;
 insert into pilot_type_ratings (airline_id, user_id, aircraft_type_id)
 select x, '00000000-0000-0000-0000-000000000ad4'::uuid, b738 from t;
 
@@ -67,6 +68,17 @@ select results_eq(
   $$values ('MTL-01'::text, 1, 'MMMX'::text, 'MMGL'::text, 'open'::text), ('MTL-01', 2, 'MMGL', 'MMMY', 'open')$$,
   'Inscrito, ve los legs que le faltan con su ruta'
 );
+
+-- Aeronaves para reservar el leg: toda la flota, con el motivo de las que no sirven.
+select results_eq(
+  $$select registration, block_reason from tour_leg_aircraft_options((select enr from t), (select leg1 from t)) order by registration$$,
+  $$values ('XA-TN1'::text, null::text), ('XA-TN2', 'type_not_allowed')$$,
+  'Al reservar un leg se ve toda la flota, con el motivo de las que no son de los tipos del tour'
+);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000ae5"}';
+select is((select count(*)::int from tour_leg_aircraft_options((select enr from t), (select leg1 from t))), 0, 'Otro piloto no consulta esa inscripción');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000ad4"}';
+select is((select count(*)::int from tour_leg_aircraft_options((select enr from t), (select leg1 from t))), 2, 'El piloto inscrito ve las dos aeronaves');
 
 -- Vuelo normal MMMX-MMGL (como Flight Booking), sin tour: no cuenta.
 reset role;

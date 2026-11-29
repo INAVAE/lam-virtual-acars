@@ -1,4 +1,4 @@
-import type { Json } from '@lam/shared-types';
+import type { Json, RouteAircraftOption } from '@lam/shared-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { getSupabase } from '@/lib/supabase';
@@ -232,6 +232,20 @@ export function useTourLegTags(legIds: readonly string[]) {
       const { data, error } = await getSupabase().from('tour_legs').select('id, leg_number, tour:tours!tour_legs_tour_id_fkey(id, code, name, color)').in('id', ids);
       if (error) throw error;
       return Object.fromEntries((data as unknown as TourLegTag[]).map((l) => [l.id, l]));
+    },
+  });
+}
+
+/** Aeronaves para reservar un leg: la flota de la aerolínea de la inscripción, con el motivo de las que no sirven. */
+export function useTourLegAircraftOptions(enrollmentId: string | null, legId: string | null) {
+  return useQuery({
+    queryKey: ['route-aircraft-options', 'tour-leg', enrollmentId, legId],
+    enabled: Boolean(enrollmentId && legId),
+    staleTime: 0,
+    queryFn: async (): Promise<RouteAircraftOption[]> => {
+      const { data, error } = await getSupabase().rpc('tour_leg_aircraft_options', { p_enrollment_id: enrollmentId!, p_leg_id: legId! });
+      if (error) throw error;
+      return data;
     },
   });
 }

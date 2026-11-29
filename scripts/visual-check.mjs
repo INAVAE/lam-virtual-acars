@@ -1202,6 +1202,7 @@ async function handleSupabase(route) {
     list_platform_accounts: PLATFORM_ACCOUNTS,
     get_pilot_profile: PILOT_PROFILE,
     get_pilot_directory: PILOT_DIRECTORY,
+    tour_leg_aircraft_options: AIRCRAFT_OPTIONS.map((o, i) => (i === AIRCRAFT_OPTIONS.length - 1 ? { ...o, block_reason: 'type_not_allowed' } : o)),
     get_pilot_trainings: PILOT_TRAININGS,
     get_trainings: TRAININGS_LIST,
     search_training_instructors: [{ user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null }],
@@ -1731,6 +1732,16 @@ await shoot('37-tour-detail', `tours/${id(1600)}`, {
   action: async (page) => {
     await page.getByText('Inscripciones por aprobar').waitFor();
     await page.waitForTimeout(1200);
+  },
+});
+await shoot('80-tour-leg-booking', `tours/${id(1600)}`, {
+  waitFor: 'Mi participación',
+  fullPage: false,
+  action: async (page) => {
+    await page.getByRole('button', { name: 'Reservar leg' }).first().click();
+    const dialog = page.getByRole('dialog', { name: /Reservar leg/ });
+    await dialog.getByText('Tipo no permitido en el tour').first().waitFor();
+    await dialog.getByRole('button', { name: 'Agregar avión a la flota' }).waitFor();
   },
 });
 await shoot('73-booking-tour-leg', 'booking', {

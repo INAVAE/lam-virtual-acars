@@ -2850,6 +2850,20 @@ export type Database = {
           type_model: string
         }[]
       }
+      tour_leg_aircraft_options: {
+        Args: { p_enrollment_id: string; p_leg_id: string }
+        Returns: {
+          aircraft_id: string
+          aircraft_type_id: number
+          block_reason: string | null
+          fleet_number: string | null
+          location_icao: string | null
+          registration: string
+          status: Database["public"]["Enums"]["aircraft_status"]
+          type_icao: string
+          type_model: string
+        }[]
+      }
       route_aircraft_options: {
         Args: { p_route_id: string }
         Returns: {

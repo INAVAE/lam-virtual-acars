@@ -257,7 +257,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     audience: 'all',
     steps: [
       ['Tours', 'Una serie de legs en orden. Te inscribes, reservas cada leg con la flota de tu aerolínea y al completar todos ganas la insignia, que aparece en tu Dashboard y en Settings.'],
-      ['Reservar cada leg', 'En la tabla de legs del tour, cada leg tiene su botón «Reservar leg» mientras estás inscrito y aprobado. Solo ese vuelo cuenta para el tour: un vuelo normal con la misma ruta, reservado desde Flight Booking, es un vuelo de tu aerolínea y no avanza el tour. Flight Booking te avisa cuando una ruta es un leg que te falta.'],
+      ['Reservar cada leg', 'En la tabla de legs del tour, cada leg tiene su botón «Reservar leg» mientras estás inscrito y aprobado. Solo ese vuelo cuenta para el tour: un vuelo normal con la misma ruta, reservado desde Flight Booking, es un vuelo de tu aerolínea y no avanza el tour. Flight Booking te avisa cuando una ruta es un leg que te falta. La ventana del leg muestra toda la flota de tu aerolínea con cuántas están disponibles; las que no sirven dicen por qué (por ejemplo, «Tipo no permitido en el tour»), y el administrador puede agregar ahí mismo el avión que falte.'],
       ['Si un leg se rechaza', 'Lo vuelves a volar. Los legs se vuelan en orden y hay un máximo en revisión a la vez.'],
       ['Eventos', 'Un vuelo en grupo con fecha y hora (folio EVT-AAAA-NNNN). Te registras, el creador aprueba tu registro y reservas desde 12 horas antes.'],
       ['Ranking', 'Cada evento premia un criterio: mejor puntaje, toma más suave, primero en llegar o mayor distancia.'],
@@ -494,6 +494,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-29', 'Tours: la ventana para reservar un leg muestra toda la flota (con buscador y el motivo de las que no sirven) y deja agregar el avión que falte. Un tour con todos los tipos marcados acepta cualquier tipo, también los que se den de alta después; el AIFA-TOUR ya acepta el A321.'],
   ['2026-11-23', 'PIREP rechazado: el piloto puede solicitar su reactivación con un comentario, y el administrador de la aerolínea o el superadministrador lo reactivan (a revisión o aprobado) o declinan la solicitud.'],
   ['2026-11-23', 'El jefe de operaciones también puede anular o restaurar faltas de los PIREP de su aerolínea ya calificados, aunque se hayan aprobado en automático.'],
   ['2026-11-23', 'Pilots abre en «Miembros» y suma «Todas las aerolíneas»: cualquier piloto activo ve a los pilotos de todo LAM con su aerolínea, VID de IVAO y vuelos, y quién espera aprobación. Solo el staff ve las solicitudes con sus acciones; sin aerolínea, Pilots muestra el estado de tu solicitud. El perfil del piloto suma sus tours con el avance. El superadministrador puede anular faltas de cualquier PIREP ya calificado; el administrador, de los de su aerolínea.'],

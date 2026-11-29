@@ -132,7 +132,8 @@ function TourEditor({ initial }: { initial: TourDetail | null }) {
       description: description.trim() || null,
       color,
       badge_path: badgePath,
-      aircraft_type_ids: typeIds,
+      // Todos marcados es lo mismo que ninguno: cualquier tipo, también los que se den de alta después.
+      aircraft_type_ids: groupedTypes.length > 0 && groupedTypes.every((t) => typeIds.includes(t.id)) ? [] : typeIds,
       starts_on: startsOn || null,
       ends_on: endsOn || null,
       ordered_legs: ordered,
@@ -314,7 +315,7 @@ function TourEditor({ initial }: { initial: TourDetail | null }) {
 
       <Panel
         title="Aeronaves permitidas"
-        description="Sin ninguna marcada, se vuela con cualquier tipo. Cada piloto usa la flota de su propia aerolínea."
+        description="Sin ninguna marcada (o con todas), se vuela con cualquier tipo, incluidos los que se den de alta después. Cada piloto usa la flota de su propia aerolínea."
         actions={<SelectAll all={groupedTypes.map((t) => t.id)} selected={typeIds} onChange={setTypeIds} />}
       >
         {types.isPending ? (

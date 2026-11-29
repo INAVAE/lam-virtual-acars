@@ -1,9 +1,11 @@
-import { ArrowLeft, Check, Pencil, PlaneTakeoff, Send, X } from 'lucide-react';
+import { ArrowLeft, Check, Pencil, PlaneTakeoff, Plus, Search, Send, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { AircraftOption, filterAircraftOptions } from '@/components/aircraft-option';
 import { AirlineLogo } from '@/components/airline-logo';
 import { ConfirmButton } from '@/components/confirm-button';
+import { AircraftDialog } from '@/components/fleet-dialogs';
 import { RejectDialog } from '@/components/reject-dialog';
 import { InviteLinkButton } from '@/components/invite-link';
 import { TourBadge } from '@/components/tour-badge';
@@ -18,7 +20,7 @@ import { Panel } from '@/components/ui/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, Td, Th } from '@/components/ui/table';
 import { useAirlineSettings } from '@/hooks/use-airline-admin';
-import { useFleet } from '@/hooks/use-fleet';
+import { useAircraftTypes } from '@/hooks/use-fleet';
 import { useAirlines, useMyMemberships } from '@/hooks/use-lam-data';
 import {
   useBookTourLeg,
@@ -28,12 +30,14 @@ import {
   useReviewTour,
   useSubmitTour,
   useTour,
+  useTourLegAircraftOptions,
   useWithdrawEnrollment,
 } from '@/hooks/use-tours';
 import { normalizeCallsign, CALLSIGN_PATTERN } from '@/lib/booking';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { formatNumber, formatPilotNumber } from '@/lib/format';
+import { useAirlinePermissions } from '@/lib/permissions';
 import { useTheme } from '@/lib/theme';
 import {
   enrollmentStatusLabels,
@@ -72,23 +76,26 @@ function ProgressBar({ value, total, color }: { value: number; total: number; co
 
 /** Reserva de un leg con la flota de la aerolínea con la que el piloto se inscribió. */
 function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: TourDetail; leg: TourLeg; enrollmentId: string; airlineId: string; onClose: () => void }) {
-  const fleet = useFleet(airlineId);
+  const options = useTourLegAircraftOptions(enrollmentId, leg.id);
   const book = useBookTourLeg();
   const settings = useAirlineSettings(airlineId);
-  // Con la flota libre, cualquier aeronave de la aerolínea sirve.
+  const airlines = useAirlines();
+  const types = useAircraftTypes();
+  const { canManage, isOrgAdmin } = useAirlinePermissions(airlineId);
+  const airline = airlines.data?.find((a) => a.id === airlineId) ?? null;
+  // Con la flota libre no importan ubicación ni estado.
   const controlled = settings.data?.control_fleet_availability ?? true;
-  const [aircraftId, setAircraftId] = useState('');
+  const [chosenId, setChosenId] = useState('');
+  const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
   const [callsign, setCallsign] = useState('');
   const [flightNumber, setFlightNumber] = useState('');
   const [tried, setTried] = useState(false);
 
-  const options = useMemo(
-    () =>
-      (fleet.data ?? []).filter(
-        (a) => (!controlled || a.status === 'available') && (tour.aircraft_type_ids.length === 0 || tour.aircraft_type_ids.includes(a.aircraft_type_id)),
-      ),
-    [fleet.data, tour.aircraft_type_ids, controlled],
-  );
+  const all = useMemo(() => options.data ?? [], [options.data]);
+  const available = all.filter((o) => !o.block_reason);
+  const shown = useMemo(() => filterAircraftOptions(all, search), [all, search]);
+  const aircraftId = chosenId && available.some((o) => o.aircraft_id === chosenId) ? chosenId : '';
   const cs = normalizeCallsign(callsign);
   const fn = flightNumber.trim().toUpperCase();
   const callsignError = tried && !CALLSIGN_PATTERN.test(cs) ? 'De 3 a 10 letras o números, sin espacios' : undefined;
@@ -107,49 +114,109 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
   }
 
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={`Reservar leg ${leg.leg_number}: ${leg.origin.icao} → ${leg.destination.icao}`}
-      description={`${formatNumber(leg.distance_nm)} NM. Vuelo de tour: este vuelo, y solo este, cuenta para el leg ${leg.leg_number} de ${tour.code}. Su PIREP también suma como vuelo de tu aerolínea.`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button loading={book.isPending} onClick={() => void submit()}>
-            Reservar leg
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Field id="leg-aircraft" label="Aeronave" error={tried && !aircraftId ? 'Elige una aeronave' : undefined} hint={tour.aircraft_types.length > 0 ? `Tipos del tour: ${tour.aircraft_types.join(', ')}` : undefined}>
-            {fleet.isPending ? (
-              <Skeleton className="h-10" />
-            ) : options.length === 0 ? (
-              <Alert tone="info">No hay aeronaves disponibles de los tipos del tour en tu aerolínea.</Alert>
+    <>
+      <Dialog
+        open
+        size="lg"
+        onClose={onClose}
+        title={`Reservar leg ${leg.leg_number}: ${leg.origin.icao} → ${leg.destination.icao}`}
+        description={`${formatNumber(leg.distance_nm)} NM. Vuelo de tour: este vuelo, y solo este, cuenta para el leg ${leg.leg_number} de ${tour.code}. Su PIREP también suma como vuelo de tu aerolínea.`}
+        footer={
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button loading={book.isPending} onClick={() => void submit()}>
+              Reservar leg
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <fieldset className="min-w-0">
+            <legend className="mb-2 flex w-full flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">
+                Aeronave
+                {all.length > 0 ? (
+                  <span className="ml-2 font-normal text-muted">{`${all.length} en la flota · ${available.length} disponibles`}</span>
+                ) : null}
+              </span>
+              {canManage && airline && types.data ? (
+                <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+                  <Plus className="size-4" aria-hidden />
+                  Agregar avión a la flota
+                </Button>
+              ) : null}
+            </legend>
+            {tour.aircraft_types.length > 0 ? <p className="mb-2 text-xs text-muted">{`Tipos del tour: ${tour.aircraft_types.join(', ')}`}</p> : null}
+            {options.isError ? <Alert tone="danger">{describeError(options.error)}</Alert> : null}
+            {all.length > 6 ? (
+              <div className="relative mb-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <Input
+                  className="pl-8"
+                  type="search"
+                  autoComplete="off"
+                  aria-label="Buscar aeronave"
+                  placeholder="Busca por matrícula, tipo o modelo (A320, XA-LAM…)"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            ) : null}
+            {options.isPending ? (
+              <Skeleton className="h-32" />
+            ) : all.length === 0 ? (
+              <Alert>La aerolínea con la que te inscribiste no tiene aeronaves registradas.</Alert>
+            ) : shown.length === 0 ? (
+              <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-sm text-muted">{`Ninguna aeronave coincide con «${search.trim()}».`}</p>
             ) : (
-              <Select id="leg-aircraft" value={aircraftId} onChange={(e) => setAircraftId(e.target.value)}>
-                <option value="">Elige una aeronave</option>
-                {options.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.registration} · {a.type?.icao_code ?? ''} {a.current?.icao_code ? `· en ${a.current.icao_code}` : ''}
-                  </option>
+              <div className="space-y-1.5">
+                {shown.map((o) => (
+                  <AircraftOption
+                    key={o.aircraft_id}
+                    name="leg-aircraft"
+                    option={o}
+                    checked={aircraftId === o.aircraft_id}
+                    controlled={controlled}
+                    typeNotAllowedLabel="Tipo no permitido en el tour"
+                    onSelect={() => setChosenId(o.aircraft_id)}
+                  />
                 ))}
-              </Select>
+              </div>
             )}
-          </Field>
+            {tried && !aircraftId && all.length > 0 ? <p className="mt-1 text-sm text-danger-ink">Elige una aeronave disponible</p> : null}
+            {!canManage && all.length > 0 ? (
+              <p className="mt-2 text-xs text-muted">¿No está el avión que vas a volar? Pide al administrador de la aerolínea que lo agregue en Fleet.</p>
+            ) : null}
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="leg-callsign" label="Callsign" error={callsignError}>
+              <Input id="leg-callsign" className="font-mono uppercase" value={callsign} onChange={(e) => setCallsign(e.target.value)} autoComplete="off" />
+            </Field>
+            <Field id="leg-number" label="Número de vuelo" error={numberError}>
+              <Input id="leg-number" className="font-mono uppercase" inputMode="numeric" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} autoComplete="off" />
+            </Field>
+          </div>
         </div>
-        <Field id="leg-callsign" label="Callsign" error={callsignError}>
-          <Input id="leg-callsign" className="font-mono uppercase" value={callsign} onChange={(e) => setCallsign(e.target.value)} autoComplete="off" />
-        </Field>
-        <Field id="leg-number" label="Número de vuelo" error={numberError}>
-          <Input id="leg-number" className="font-mono uppercase" inputMode="numeric" value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} autoComplete="off" />
-        </Field>
-      </div>
-    </Dialog>
+      </Dialog>
+      {adding && airline && types.data ? (
+        <AircraftDialog
+          airline={airline}
+          aircraft={null}
+          types={types.data}
+          controlled={controlled}
+          canAddType={isOrgAdmin}
+          // Queda en el origen del leg para poder reservarla enseguida.
+          initial={{ base_airport_id: leg.origin.id, current_airport_id: leg.origin.id }}
+          onClose={() => setAdding(false)}
+          onSaved={(id) => {
+            setSearch('');
+            setChosenId(id);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

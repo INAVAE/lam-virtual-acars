@@ -1,11 +1,11 @@
-import type { RouteAircraftOption } from '@lam/shared-types';
 import { OPERATION_TYPES } from '@lam/shared-types';
-import { ArrowRight, CalendarPlus, CloudDownload, ExternalLink, MapPin, MapPinPlus, PlaneTakeoff, Plus, Search } from 'lucide-react';
+import { ArrowRight, CalendarPlus, CloudDownload, ExternalLink, MapPinPlus, PlaneTakeoff, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { AirportPicker } from '@/components/airport-picker';
 import { ConfirmButton } from '@/components/confirm-button';
+import { AircraftOption, filterAircraftOptions } from '@/components/aircraft-option';
 import { AircraftDialog } from '@/components/fleet-dialogs';
 import { WeatherStrip } from '@/components/weather';
 import { ScopeRequired } from '@/components/scope-required';
@@ -50,7 +50,6 @@ import {
 import { useAuth } from '@/lib/auth';
 import {
   CALLSIGN_PATTERN,
-  blockReasonLabel,
   flightStatusLabels,
   flightStatusTone,
   formatTimeLeft,
@@ -59,7 +58,7 @@ import {
 } from '@/lib/booking';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
-import { aircraftStatusLabels, formatNumber, formatPilotNumber, operationTypeLabel, operationTypeLabels } from '@/lib/format';
+import { formatNumber, formatPilotNumber, operationTypeLabel, operationTypeLabels } from '@/lib/format';
 import { useAirlinePermissions } from '@/lib/permissions';
 import { formatTypeUsage, isPendingRoute } from '@/lib/routes';
 import { formatDays, formatDuration } from '@/lib/schedule';
@@ -72,71 +71,6 @@ const PAGE_SIZE = 25;
 // -----------------------------------------------------------------------------
 // Ventana de reserva: aeronave compatible y callsign del piloto
 // -----------------------------------------------------------------------------
-function AircraftOption({
-  option,
-  checked,
-  controlled,
-  onSelect,
-}: {
-  option: RouteAircraftOption;
-  checked: boolean;
-  /** La aerolínea controla la disponibilidad: se muestran ubicación y estado. */
-  controlled: boolean;
-  onSelect: () => void;
-}) {
-  const reason = blockReasonLabel(option.block_reason);
-  const blocked = Boolean(reason);
-  const id = `ac-${option.aircraft_id}`;
-  return (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex items-center gap-3 rounded-md border px-3 py-2.5',
-        blocked ? 'cursor-not-allowed border-line opacity-60' : 'cursor-pointer border-line hover:border-muted',
-        checked && 'border-accent bg-accent/5',
-      )}
-    >
-      <input
-        id={id}
-        type="radio"
-        name="aircraft"
-        className="size-4 shrink-0 accent-[var(--accent)]"
-        checked={checked}
-        disabled={blocked}
-        onChange={onSelect}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-baseline gap-x-2">
-          <span className="font-mono font-medium">{option.registration}</span>
-          <span className="font-mono text-sm text-muted">{option.type_icao}</span>
-          <span className="text-sm text-muted">{option.type_model}</span>
-          {option.fleet_number ? <span className="text-xs text-muted">#{option.fleet_number}</span> : null}
-        </span>
-        {controlled ? (
-          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
-            <MapPin className="size-3" aria-hidden />
-            {option.location_icao ? <span className="font-mono">{option.location_icao}</span> : 'Ubicación sin registrar'}
-            <span aria-hidden>·</span>
-            {aircraftStatusLabels[option.status]}
-          </span>
-        ) : null}
-      </span>
-      {reason ? <Badge tone="warn">{reason}</Badge> : controlled ? <Badge tone="ok">Disponible</Badge> : null}
-    </label>
-  );
-}
-
-/** Filtra las aeronaves por matrícula, tipo, modelo o número de flota. */
-function filterAircraftOptions(options: RouteAircraftOption[], query: string): RouteAircraftOption[] {
-  const q = query.trim().toUpperCase();
-  if (!q) return options;
-  const compact = q.replace(/[\s-]/g, '');
-  return options.filter((o) => {
-    const text = `${o.registration} ${o.type_icao} ${o.type_model ?? ''} ${o.fleet_number ?? ''}`.toUpperCase();
-    return text.includes(q) || text.replace(/[\s-]/g, '').includes(compact);
-  });
-}
-
 function BookingDialog({ airline, route, onClose }: { airline: Airline; route: RouteRow; onClose: () => void }) {
   const navigate = useNavigate();
   const options = useRouteAircraftOptions(route.id);
