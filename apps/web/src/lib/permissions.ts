@@ -32,3 +32,20 @@ export function useAirlinePermissions(airlineId: string | null | undefined): Air
     hasMembership: Boolean(membership),
   };
 }
+
+/** Agrega tipos al catálogo compartido: superadministrador, o administrador o jefe de operaciones de alguna aerolínea. */
+export function useCanAddAircraftType(): boolean {
+  const { isOrgAdmin } = useAirlineScope();
+  const memberships = useMyMemberships();
+  return (
+    isOrgAdmin ||
+    (memberships.data ?? []).some((m) => m.status === 'active' && m.roles.some((r) => r === 'airline_admin' || r === 'ops_chief'))
+  );
+}
+
+/** Administra alguna aerolínea (superadministrador o administrador): atiende solicitudes de aeronave. */
+export function useManagesAnyAirline(): boolean {
+  const { isOrgAdmin } = useAirlineScope();
+  const memberships = useMyMemberships();
+  return isOrgAdmin || (memberships.data ?? []).some((m) => m.status === 'active' && m.roles.includes('airline_admin'));
+}

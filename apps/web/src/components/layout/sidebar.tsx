@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { usePendingAircraftRequestsCount } from '@/hooks/use-aircraft-requests';
 import { useMyMemberships } from '@/hooks/use-lam-data';
 import { cn } from '@/lib/cn';
 import { navigation, type NavItem } from './navigation';
@@ -15,7 +16,7 @@ function LamMark() {
   );
 }
 
-function Item({ item, onNavigate, collapsed }: { item: NavItem; onNavigate?: () => void; collapsed?: boolean }) {
+function Item({ item, onNavigate, collapsed, count = 0 }: { item: NavItem; onNavigate?: () => void; collapsed?: boolean; count?: number }) {
   const Icon = item.icon;
   const base = cn('flex items-center gap-2.5 rounded-md py-1.5 text-[15px]', collapsed ? 'justify-center px-0' : 'px-2.5');
 
@@ -38,11 +39,11 @@ function Item({ item, onNavigate, collapsed }: { item: NavItem; onNavigate?: () 
   return (
     <li>
       <NavLink
-        to={item.to}
+        to={count > 0 && item.badge === 'aircraftRequests' ? '/fleet?tab=requests' : item.to}
         end={item.to === '/'}
         onClick={onNavigate}
-        title={collapsed ? item.label : undefined}
-        aria-label={collapsed ? item.label : undefined}
+        title={collapsed ? (count > 0 ? `${item.label}: ${count} pendientes` : item.label) : undefined}
+        aria-label={collapsed ? (count > 0 ? `${item.label}: ${count} pendientes` : item.label) : undefined}
         className={({ isActive }) =>
           cn(
             base,
@@ -53,8 +54,20 @@ function Item({ item, onNavigate, collapsed }: { item: NavItem; onNavigate?: () 
           )
         }
       >
-        <Icon className="size-4 shrink-0" aria-hidden />
-        {collapsed ? null : <span className="truncate">{item.label}</span>}
+        <span className="relative shrink-0">
+          <Icon className="size-4" aria-hidden />
+          {collapsed && count > 0 ? <span className="absolute -right-1 -top-1 size-2 rounded-full bg-danger" aria-hidden /> : null}
+        </span>
+        {collapsed ? null : <span className="flex-1 truncate">{item.label}</span>}
+        {!collapsed && count > 0 ? (
+          <span
+            className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-semibold leading-5 text-white"
+            title={`${count} solicitudes de aeronave pendientes`}
+          >
+            <span className="sr-only">Pendientes: </span>
+            {count > 99 ? '99+' : count}
+          </span>
+        ) : null}
       </NavLink>
     </li>
   );
@@ -66,6 +79,9 @@ export function Sidebar({ isOrgAdmin, onNavigate, collapsed = false }: { isOrgAd
   const isStaff =
     isOrgAdmin ||
     (memberships.data ?? []).some((m) => m.status === 'active' && m.roles.some((r) => r === 'airline_admin' || r === 'ops_chief'));
+  // Solicitudes de aeronave: las atiende el administrador de la aerolínea o el superadministrador.
+  const managesAirline = isOrgAdmin || (memberships.data ?? []).some((m) => m.status === 'active' && m.roles.includes('airline_admin'));
+  const aircraftRequests = usePendingAircraftRequestsCount(managesAirline).data ?? 0;
   return (
     <nav aria-label="Navegación principal" className="flex h-full flex-col">
       <div className={cn('flex items-center gap-2.5 pb-4 pt-5', collapsed ? 'justify-center px-2' : 'px-4')} title={collapsed ? 'LAM Virtual ACARS' : undefined}>
@@ -90,7 +106,13 @@ export function Sidebar({ isOrgAdmin, onNavigate, collapsed = false }: { isOrgAd
               )}
               <ul className={cn('space-y-0.5', collapsed && 'border-t border-line pt-3')}>
                 {items.map((item) => (
-                  <Item key={item.label} item={item} onNavigate={onNavigate} collapsed={collapsed} />
+                  <Item
+                    key={item.label}
+                    item={item}
+                    onNavigate={onNavigate}
+                    collapsed={collapsed}
+                    count={item.badge === 'aircraftRequests' ? aircraftRequests : 0}
+                  />
                 ))}
               </ul>
             </div>

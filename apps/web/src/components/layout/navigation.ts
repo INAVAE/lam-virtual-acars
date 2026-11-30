@@ -30,6 +30,8 @@ export interface NavItem {
   adminOnly?: boolean;
   /** Solo para administradores y jefes de operaciones de alguna aerolínea. */
   staffOnly?: boolean;
+  /** Muestra un contador de pendientes (solo a quien los atiende). */
+  badge?: 'aircraftRequests';
 }
 
 export interface NavGroup {
@@ -57,7 +59,7 @@ export const navigation: NavGroup[] = [
     items: [
       { label: 'Pilots', icon: Users, to: '/pilots' },
       { label: 'Airlines', icon: Building2, to: '/airlines' },
-      { label: 'Fleet', icon: Plane, to: '/fleet' },
+      { label: 'Fleet', icon: Plane, to: '/fleet', badge: 'aircraftRequests' },
       { label: 'Routes', icon: Route, to: '/routes' },
       { label: 'Airports', icon: MapPin, to: '/airports' },
     ],

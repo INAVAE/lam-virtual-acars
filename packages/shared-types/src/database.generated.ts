@@ -2638,6 +2638,14 @@ export type Database = {
       review_training_registration: { Args: { p_approve: boolean; p_comment?: string; p_registration_id: string }; Returns: undefined }
       save_training: { Args: { p_training: Json; p_training_id: string | null }; Returns: string }
       search_training_instructors: { Args: { p_query: string }; Returns: Json }
+      get_aircraft_requests: { Args: { p_airline_id: string }; Returns: Json }
+      count_pending_aircraft_requests: { Args: never; Returns: number }
+      request_aircraft: { Args: { p_airline_id: string; p_request: Json }; Returns: string }
+      cancel_aircraft_request: { Args: { p_request_id: string }; Returns: undefined }
+      resolve_aircraft_request: {
+        Args: { p_action: string; p_aircraft_id?: string; p_comment?: string; p_request_id: string }
+        Returns: undefined
+      }
       set_training_result: { Args: { p_registration_id: string; p_result: string | null }; Returns: undefined }
       withdraw_training_registration: { Args: { p_registration_id: string }; Returns: undefined }
       list_platform_accounts: {

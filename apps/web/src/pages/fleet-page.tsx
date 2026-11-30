@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
+import { AircraftRequestsPanel } from '@/components/aircraft-requests';
 import { ConfirmButton } from '@/components/confirm-button';
 import { AircraftDialog, AircraftTypeDialog } from '@/components/fleet-dialogs';
 import { ScopeRequired } from '@/components/scope-required';
@@ -12,6 +14,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
+import { useAircraftRequests } from '@/hooks/use-aircraft-requests';
 import { useAirlineSettings } from '@/hooks/use-airline-admin';
 import {
   useAircraftTypes,
@@ -33,13 +36,13 @@ import {
   operationTypeLabel,
   wakeCategoryLabel,
 } from '@/lib/format';
-import { useAirlinePermissions } from '@/lib/permissions';
+import { useAirlinePermissions, useCanAddAircraftType } from '@/lib/permissions';
 import { formatHours } from '@/lib/schedule';
 
 function FleetTable({ airline, canManage }: { airline: Airline; canManage: boolean }) {
   const fleet = useFleet(airline.id);
   const types = useAircraftTypes();
-  const { isOrgAdmin } = useAirlineScope();
+  const canAddType = useCanAddAircraftType();
   const remove = useDeleteAircraft();
   const [editing, setEditing] = useState<FleetAircraft | 'new' | null>(null);
   const [typeFilter, setTypeFilter] = useState('');
@@ -230,7 +233,7 @@ function FleetTable({ airline, canManage }: { airline: Airline; canManage: boole
           aircraft={editing === 'new' ? null : editing}
           types={types.data}
           controlled={controlled}
-          canAddType={isOrgAdmin}
+          canAddType={canAddType}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -244,15 +247,17 @@ function FleetTable({ airline, canManage }: { airline: Airline; canManage: boole
 function AircraftTypesTable() {
   const types = useAircraftTypes();
   const { isOrgAdmin } = useAirlineScope();
+  const canAddType = useCanAddAircraftType();
   const [editing, setEditing] = useState<AircraftType | 'new' | null>(null);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-muted">
-          Catálogo compartido por todas las aerolíneas. Las rutas y la flota solo pueden usar tipos de esta lista.
+          Catálogo compartido por todas las aerolíneas. Las rutas y la flota solo pueden usar tipos de esta lista. Los administradores y jefes de operaciones
+          agregan tipos; solo el superadministrador los edita.
         </p>
-        {isOrgAdmin ? (
+        {canAddType ? (
           <Button onClick={() => setEditing('new')}>
             <Plus className="size-4" aria-hidden />
             Agregar tipo
@@ -319,21 +324,57 @@ function FleetSection({ airline }: { airline: Airline }) {
   return <FleetTable airline={airline} canManage={canManage} />;
 }
 
+type FleetTab = 'fleet' | 'requests' | 'types';
+
 export function FleetPage() {
-  const [tab, setTab] = useState<'fleet' | 'types'>('fleet');
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const [tab, setTabState] = useState<FleetTab>(tabParam === 'requests' || tabParam === 'types' ? tabParam : 'fleet');
+  // Llegar con ?tab=requests (desde el aviso del menú o «Solicita su alta») abre esa pestaña.
+  useEffect(() => {
+    if (tabParam === 'requests' || tabParam === 'types') setTabState(tabParam);
+  }, [tabParam]);
+  const { selected } = useAirlineScope();
+  const requests = useAircraftRequests(selected?.id);
+  const pending = (requests.data?.requests ?? []).filter((r) => r.status === 'pending').length;
+
+  function setTab(next: FleetTab) {
+    setTabState(next);
+    setParams(next === 'fleet' ? {} : { tab: next }, { replace: true });
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Fleet" description="Aeronaves de la aerolínea seleccionada y catálogo de tipos de aeronave." />
+      <PageHeader
+        title="Fleet"
+        description="Aeronaves de la aerolínea seleccionada, solicitudes de alta de los pilotos y catálogo de tipos de aeronave."
+      />
       <Tabs
         label="Flota"
         value={tab}
         onChange={setTab}
         items={[
           { value: 'fleet', label: 'Aeronaves' },
+          { value: 'requests', label: 'Solicitudes', count: pending > 0 ? pending : undefined },
           { value: 'types', label: 'Tipos de aeronave' },
         ]}
       />
-      {tab === 'fleet' ? <ScopeRequired>{(airline) => <FleetSection airline={airline} />}</ScopeRequired> : <AircraftTypesTable />}
+      {tab === 'fleet' ? (
+        <ScopeRequired>{(airline) => <FleetSection airline={airline} />}</ScopeRequired>
+      ) : tab === 'requests' ? (
+        <ScopeRequired>
+          {(airline) => (
+            <AircraftRequestsPanel
+              key={airline.id}
+              airline={airline}
+              startOpen={params.get('new') === '1'}
+              onStarted={() => params.get('new') && setParams({ tab: 'requests' }, { replace: true })}
+            />
+          )}
+        </ScopeRequired>
+      ) : (
+        <AircraftTypesTable />
+      )}
     </div>
   );
 }

@@ -1209,6 +1209,26 @@ async function handleSupabase(route) {
     tour_leg_aircraft_options: AIRCRAFT_OPTIONS.map((o, i) => (i === AIRCRAFT_OPTIONS.length - 1 ? { ...o, block_reason: 'type_not_allowed' } : o)),
     get_pilot_trainings: PILOT_TRAININGS,
     get_trainings: TRAININGS_LIST,
+    count_pending_aircraft_requests: 1,
+    get_aircraft_requests: {
+      can_resolve: true,
+      can_request: true,
+      requests: [
+        {
+          id: id(3101), airline_id: id(101), status: 'pending', created_at: minsAgo(45),
+          aircraft_type: null, type_icao: 'BCS3', type_name: 'Airbus A220-300', registration: 'XA-LMX',
+          sim_aircraft: 'Fenix A220, librea LAM', notes: 'Para el tour transatlántico', resolution_comment: null, resolved_at: null, resolved_by: null, aircraft: null,
+          pilot: { user_id: id(2801), display_name: 'Carlos Ruiz', pilot_number: 1011, avatar_url: null },
+        },
+        {
+          id: id(3102), airline_id: id(101), status: 'created', created_at: minsAgo(3000),
+          aircraft_type: { id: 1, icao_code: 'A320', manufacturer: 'Airbus', model: 'A320' }, type_icao: null, type_name: null, registration: 'XA-MXQ',
+          sim_aircraft: 'Fenix A320', notes: null, resolution_comment: 'Lista para volar', resolved_at: minsAgo(2900),
+          resolved_by: { user_id: USER_ID, display_name: 'Piloto de Prueba' }, aircraft: { id: id(3201), registration: 'XA-MXQ' },
+          pilot: { user_id: id(2803), display_name: 'Sofía Méndez', pilot_number: 1013, avatar_url: null },
+        },
+      ],
+    },
     search_training_instructors: [
       { user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null, airlines: 'MXL' },
       { user_id: id(2502), display_name: 'Jesús Medina', pilot_number: 1003, avatar_url: null, airlines: 'MXL, QTR' },
@@ -1397,6 +1417,7 @@ await shoot('78-pilots-all-airlines', 'pilots', {
 });
 await shoot('79-pilots-lam', 'pilots', { waitFor: 'Jorge Lara' });
 await shoot('05-fleet', 'fleet', { airlineId: MXL.id, waitFor: 'XA-MXA' });
+await shoot('80-fleet-requests', 'fleet?tab=requests', { airlineId: MXL.id, waitFor: 'Para el tour transatlántico' });
 await shoot('06-fleet-types', 'fleet', {
   airlineId: MXL.id,
   waitFor: 'XA-MXA',

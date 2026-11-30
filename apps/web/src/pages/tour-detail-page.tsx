@@ -37,7 +37,7 @@ import { normalizeCallsign, CALLSIGN_PATTERN } from '@/lib/booking';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { formatNumber, formatPilotNumber } from '@/lib/format';
-import { useAirlinePermissions } from '@/lib/permissions';
+import { useAirlinePermissions, useCanAddAircraftType } from '@/lib/permissions';
 import { useTheme } from '@/lib/theme';
 import {
   enrollmentStatusLabels,
@@ -81,7 +81,8 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
   const settings = useAirlineSettings(airlineId);
   const airlines = useAirlines();
   const types = useAircraftTypes();
-  const { canManage, isOrgAdmin } = useAirlinePermissions(airlineId);
+  const { canManage } = useAirlinePermissions(airlineId);
+  const canAddType = useCanAddAircraftType();
   const airline = airlines.data?.find((a) => a.id === airlineId) ?? null;
   // Con la flota libre no importan ubicación ni estado.
   const controlled = settings.data?.control_fleet_availability ?? true;
@@ -187,7 +188,13 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
             )}
             {tried && !aircraftId && all.length > 0 ? <p className="mt-1 text-sm text-danger-ink">Elige una aeronave disponible</p> : null}
             {!canManage && all.length > 0 ? (
-              <p className="mt-2 text-xs text-muted">¿No está el avión que vas a volar? Pide al administrador de la aerolínea que lo agregue en Fleet.</p>
+              <p className="mt-2 text-xs text-muted">
+                ¿No está el avión que vas a volar?{' '}
+                <Link to="/fleet?tab=requests&new=1" className="text-cyan underline-offset-2 hover:underline">
+                  Solicita su alta
+                </Link>{' '}
+                al administrador de la aerolínea.
+              </p>
             ) : null}
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -206,7 +213,7 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
           aircraft={null}
           types={types.data}
           controlled={controlled}
-          canAddType={isOrgAdmin}
+          canAddType={canAddType}
           // Queda en el origen del leg para poder reservarla enseguida.
           initial={{ base_airport_id: leg.origin.id, current_airport_id: leg.origin.id }}
           onClose={() => setAdding(false)}

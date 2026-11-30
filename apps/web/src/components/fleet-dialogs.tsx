@@ -6,6 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { AirportPicker } from '@/components/airport-picker';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, fieldAria } from '@/components/ui/field';
@@ -53,6 +54,8 @@ export function AircraftDialog({
   initial,
   onSaved,
   canAddType = false,
+  typeInitial,
+  notice,
 }: {
   airline: Airline;
   aircraft: FleetAircraft | null;
@@ -61,11 +64,15 @@ export function AircraftDialog({
   controlled: boolean;
   onClose: () => void;
   /** Valores iniciales de una aeronave nueva (por ejemplo, desde la reserva: en el origen). */
-  initial?: Partial<Pick<AircraftForm, 'aircraft_type_id' | 'base_airport_id' | 'current_airport_id' | 'operation_type'>>;
+  initial?: Partial<Pick<AircraftForm, 'aircraft_type_id' | 'base_airport_id' | 'current_airport_id' | 'operation_type' | 'registration' | 'notes'>>;
   /** Se llama con el id de la aeronave guardada. */
   onSaved?: (id: string) => void;
-  /** Muestra «Nuevo tipo» junto al tipo (solo el superadministrador agrega tipos al catálogo). */
+  /** Muestra «Nuevo tipo» junto al tipo (administradores y jefes de operaciones agregan tipos al catálogo). */
   canAddType?: boolean;
+  /** Valores con los que abre «Nuevo tipo» (por ejemplo, el tipo que pidió un piloto). */
+  typeInitial?: { icao_code?: string; manufacturer?: string; model?: string };
+  /** Aviso arriba del formulario (por ejemplo, que el piloto pidió un tipo nuevo). */
+  notice?: string;
 }) {
   const save = useSaveAircraft();
   const [addingType, setAddingType] = useState(false);
@@ -83,7 +90,7 @@ export function AircraftDialog({
     resolver: zodResolver(aircraftSchema),
     defaultValues: {
       aircraft_type_id: aircraft?.aircraft_type_id ?? initial?.aircraft_type_id ?? 0,
-      registration: aircraft?.registration ?? '',
+      registration: aircraft?.registration ?? initial?.registration ?? '',
       fleet_number: aircraft?.fleet_number ?? '',
       configuration: aircraft?.configuration ?? '',
       operation_type:
@@ -91,7 +98,7 @@ export function AircraftDialog({
       status: aircraft?.status ?? 'available',
       base_airport_id: aircraft?.base_airport_id ?? initial?.base_airport_id ?? null,
       current_airport_id: aircraft?.current_airport_id ?? initial?.current_airport_id ?? null,
-      notes: aircraft?.notes ?? '',
+      notes: aircraft?.notes ?? initial?.notes ?? '',
     },
   });
 
@@ -147,6 +154,11 @@ export function AircraftDialog({
         }
       >
         <form id="aircraft-form" onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4 sm:grid-cols-2">
+          {notice ? (
+            <div className="sm:col-span-2">
+              <Alert>{notice}</Alert>
+            </div>
+          ) : null}
           <Field
             id="ac-type"
             label="Tipo de aeronave"
@@ -234,6 +246,7 @@ export function AircraftDialog({
       {addingType ? (
         <AircraftTypeDialog
           type={null}
+          initial={typeInitial}
           onClose={() => setAddingType(false)}
           onSaved={setNewTypeId}
         />
@@ -273,10 +286,13 @@ type TypeForm = z.infer<typeof typeSchema>;
 
 export function AircraftTypeDialog({
   type,
+  initial,
   onClose,
   onSaved,
 }: {
   type: AircraftType | null;
+  /** Valores iniciales de un tipo nuevo. */
+  initial?: { icao_code?: string; manufacturer?: string; model?: string };
   onClose: () => void;
   /** Se llama con el id del tipo guardado. */
   onSaved?: (id: number) => void;
@@ -290,9 +306,9 @@ export function AircraftTypeDialog({
   } = useForm<TypeForm>({
     resolver: zodResolver(typeSchema),
     defaultValues: {
-      icao_code: type?.icao_code ?? '',
-      manufacturer: type?.manufacturer ?? '',
-      model: type?.model ?? '',
+      icao_code: type?.icao_code ?? initial?.icao_code ?? '',
+      manufacturer: type?.manufacturer ?? initial?.manufacturer ?? '',
+      model: type?.model ?? initial?.model ?? '',
       wake_category: (type?.wake_category as TypeForm['wake_category']) ?? 'M',
       engine_type: (type?.engine_type as TypeForm['engine_type']) ?? 'jet',
       max_passengers: type?.max_passengers ?? null,

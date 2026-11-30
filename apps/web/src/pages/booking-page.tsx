@@ -59,7 +59,7 @@ import {
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { formatNumber, formatPilotNumber, operationTypeLabel, operationTypeLabels } from '@/lib/format';
-import { useAirlinePermissions } from '@/lib/permissions';
+import { useAirlinePermissions, useCanAddAircraftType } from '@/lib/permissions';
 import { formatTypeUsage, isPendingRoute } from '@/lib/routes';
 import { formatDays, formatDuration } from '@/lib/schedule';
 import { matchingTourLegs } from '@/lib/tours';
@@ -419,7 +419,8 @@ function DirectFlightDialog({
   const myTourLegs = useMyTourLegs();
   const profile = useProfile();
   const hasSimbriefUser = Boolean(profile.data?.simbrief_username?.trim());
-  const { canManage, isOrgAdmin } = useAirlinePermissions(airline.id);
+  const { canManage } = useAirlinePermissions(airline.id);
+  const canAddType = useCanAddAircraftType();
   const types = useAircraftTypes();
 
   const [number, setNumber] = useState('');
@@ -688,7 +689,13 @@ function DirectFlightDialog({
               <Alert>La aerolínea no tiene aeronaves registradas.</Alert>
             )}
             {!canManage && fleetSize > 0 ? (
-              <p className="mt-2 text-xs text-muted">¿No está el avión que vas a volar? Pide al administrador de la aerolínea que lo agregue en Fleet.</p>
+              <p className="mt-2 text-xs text-muted">
+                ¿No está el avión que vas a volar?{' '}
+                <Link to="/fleet?tab=requests&new=1" className="text-cyan underline-offset-2 hover:underline">
+                  Solicita su alta
+                </Link>{' '}
+                al administrador de la aerolínea.
+              </p>
             ) : null}
             {show(errors.aircraft) && fleetSize > 0 ? <p className="mt-1 text-sm text-danger-ink">{errors.aircraft}</p> : null}
           </fieldset>
@@ -728,7 +735,7 @@ function DirectFlightDialog({
           aircraft={null}
           types={types.data}
           controlled={controlled}
-          canAddType={isOrgAdmin}
+          canAddType={canAddType}
           // Queda en el origen del vuelo para poder reservarla enseguida.
           initial={{ base_airport_id: originId, current_airport_id: originId, operation_type: OPERATION_TYPES.find((o) => o === operation) }}
           onClose={() => setAddingAircraft(false)}

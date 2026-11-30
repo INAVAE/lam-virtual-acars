@@ -138,7 +138,8 @@ export const HELP_CHAPTERS: HelpChapter[] = [
       ['Elige la aeronave', 'Las que no puedes usar aparecen con el motivo: tipo no permitido en la ruta, sin habilitación, ocupada o en otro aeropuerto. Qué reglas aplican depende de las políticas de la aerolínea.'],
       ['Escribe tu callsign', 'El que vas a usar en la red y en SimBrief. Lo eliges tú en cada vuelo.'],
       ['Vuelo directo', 'Si la ruta no existe, «Reservar un nuevo vuelo directo» (junto a «Registrar ruta») reserva origen, destino, número de vuelo, aeronave y callsign sin buscar una ruta. Al reservar, la misma ventana te deja crear el plan en SimBrief e importarlo. Marca «Registrar la ruta de este vuelo» si quieres que quede en las rutas de la aerolínea (pendiente hasta su primer vuelo aceptado); sin marcar, el vuelo se hace solo esa vez.'],
-      ['La aeronave del vuelo directo', 'La ventana muestra toda la flota de la aerolínea, con cuántas hay y cuántas están disponibles; con más de seis aparece un buscador por matrícula, tipo o modelo. Si el avión que vas a volar no está, el administrador de la aerolínea lo agrega ahí mismo con «Agregar avión a la flota» (queda en el aeropuerto de origen y ya elegido), y si el tipo tampoco existe, el superadministrador lo crea con «Nuevo tipo». Si no eres administrador, pídele que lo agregue en Fleet.'],
+      ['La aeronave del vuelo directo', 'La ventana muestra toda la flota de la aerolínea, con cuántas hay y cuántas están disponibles; con más de seis aparece un buscador por matrícula, tipo o modelo. Si el avión que vas a volar no está, el administrador de la aerolínea lo agrega ahí mismo con «Agregar avión a la flota» (queda en el aeropuerto de origen y ya elegido), y si el tipo tampoco existe, lo crea con «Nuevo tipo» (también el jefe de operaciones). Si no eres administrador, usa «Solicita su alta»: la solicitud le llega al administrador en Fleet › Solicitudes.'],
+      ['Solicitar una aeronave', 'Si a la flota le falta el avión que vuelas, en Fleet › Solicitudes usa «Solicitar aeronave»: el tipo (del catálogo, u otro con su ICAO y nombre), la matrícula sugerida, el avión que usas en el simulador y para qué lo necesitas. Ahí ves el estado: Pendiente, Creada (con la matrícula) o Rechazada (con el motivo), y la puedes cancelar mientras está pendiente.'],
       ['Confirma', 'La reserva aparece en My Flights. Vence si no inicias el vuelo en el plazo que fija la aerolínea (24 horas por omisión), y la aerolínea limita cuántas reservas activas puedes tener.'],
     ],
     note: 'Las reglas las valida el servidor, no la pantalla: si una reserva se rechaza, el mensaje dice exactamente qué regla no se cumplió.',
@@ -320,6 +321,8 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     audience: 'admin',
     steps: [
       ['Flota', 'En Fleet das de alta cada aeronave con su matrícula, tipo y base. Las horas y ciclos los suma el sistema con cada PIREP aceptado. También se agregan desde la reserva de un vuelo directo con «Agregar avión a la flota».'],
+      ['Solicitudes de los pilotos', 'Los pilotos piden en Fleet › Solicitudes las aeronaves que les faltan; el menú muestra junto a Fleet cuántas hay pendientes. «Crear aeronave» abre el alta con el tipo y la matrícula que pidió el piloto (si pidió un tipo nuevo, agrégalo antes con «Nuevo tipo») y al guardar la solicitud queda «Creada». «Rechazar» pide un motivo que el piloto verá. Las atiende el administrador de la aerolínea o el superadministrador.'],
+      ['Tipos de aeronave', 'Cualquier administrador o jefe de operaciones agrega tipos al catálogo compartido, en Fleet › Tipos de aeronave o con «Nuevo tipo» al dar de alta un avión. Editarlos sigue siendo del superadministrador.'],
       ['Rutas', 'En Routes, número de vuelo, origen, destino, días, horario y, si quieres, los tipos permitidos. La distancia la calcula el servidor.'],
       ['Importar rutas', '«Importar CSV» con la plantilla descargable. Antes de guardar se muestra una revisión fila por fila y se guarda todo o nada.'],
       ['Rutas pendientes', 'Las registradas por pilotos aparecen como «Pendiente» con quién las registró, y «Volada con» muestra los tipos con que se ha volado cada ruta.'],
@@ -404,6 +407,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
 
 export const HELP_FAQ: [question: string, answer: string][] = [
   ['¿Por qué no puedo reservar ninguna aeronave?', 'La ventana de reserva dice el motivo junto a cada una: tipo no permitido en la ruta, sin habilitación, ocupada o en otro aeropuerto. Si la aerolínea exige habilitación, pídela a tu jefe de operaciones.'],
+  ['Me falta un avión en la flota.', 'Pídelo en Fleet › Solicitudes con «Solicitar aeronave» (también desde la reserva, con «Solicita su alta»). El administrador de la aerolínea lo da de alta y ahí mismo ves la matrícula o el motivo si se rechaza.'],
   ['La ruta que quiero volar no existe.', 'Usa «Reservar un nuevo vuelo directo» en Flight Booking: eliges origen, destino y número de vuelo. Si marcas «Registrar la ruta de este vuelo», queda guardada para otros pilotos.'],
   ['¿Puedo usar el callsign que yo quiera?', 'Sí. El callsign lo eliges en cada reserva; usa el mismo en SimBrief y en la red.'],
   ['Mi reserva desapareció.', 'Venció: si no inicias el vuelo en el plazo de la aerolínea (24 horas por omisión), se libera sola. Aparece en el historial de My Flights como vencida.'],
@@ -494,6 +498,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-29', 'Fleet: cualquier administrador o jefe de operaciones agrega tipos de aeronave al catálogo. Los pilotos solicitan en Fleet › Solicitudes el alta de un avión (tipo, matrícula sugerida, avión del simulador y nota); el administrador de la aerolínea la recibe con un aviso junto a Fleet en el menú, crea la aeronave con los datos de la solicitud o la rechaza con un motivo.'],
   ['2026-11-29', 'Training: los instructores de LAM se eligen de una lista desplegable con todos los pilotos activos, que se filtra al escribir el nombre, el número LAM o la aerolínea.'],
   ['2026-11-29', 'Training: un entrenamiento puede tener de 1 a 6 instructores, pilotos de LAM y externos mezclados. Cada instructor de LAM confirma inscripciones, pasa lista y edita o cancela el entrenamiento; la tarjeta, el detalle, el calendario y el perfil muestran a todos.'],
   ['2026-11-29', 'Tours: la ventana para reservar un leg muestra toda la flota (con buscador y el motivo de las que no sirven) y deja agregar el avión que falte. Un tour con todos los tipos marcados acepta cualquier tipo, también los que se den de alta después; el AIFA-TOUR ya acepta el A321.'],
