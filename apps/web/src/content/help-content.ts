@@ -499,6 +499,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-29', 'Conector 0.1.46: la APU del A380 de iniBuilds se detecta por su panel (MASTER SW y luz AVAIL): el PIREP registra cuándo se arranca y cuándo se apaga.'],
   ['2026-11-29', 'Fleet: base de tipos de SimBrief (unos 230, con fabricante, modelo, estela, motor, pasajeros y velocidad) para buscar el tipo al dar de alta un avión; el superadministrador la actualiza con «Actualizar desde SimBrief». Nueva política «Los pilotos registran aeronaves» (encendida por omisión): los pilotos dan de alta el avión que van a volar; apagada, lo solicitan al administrador.'],
   ['2026-11-29', 'Fleet: cualquier administrador o jefe de operaciones agrega tipos de aeronave al catálogo. Los pilotos solicitan en Fleet › Solicitudes el alta de un avión (tipo, matrícula sugerida, avión del simulador y nota); el administrador de la aerolínea la recibe con un aviso junto a Fleet en el menú, crea la aeronave con los datos de la solicitud o la rechaza con un motivo.'],
   ['2026-11-29', 'Training: los instructores de LAM se eligen de una lista desplegable con todos los pilotos activos, que se filtra al escribir el nombre, el número LAM o la aerolínea.'],
