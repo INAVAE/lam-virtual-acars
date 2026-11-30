@@ -50,12 +50,16 @@ function describe(error: unknown): string {
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Usa POST' }, 405);
 
-  const user = Deno.env.get('SMTP_USER') ?? '';
-  const pass = Deno.env.get('SMTP_PASS') ?? '';
+  // Limpia lo que suele colarse al pegar los secretos: espacios, saltos de línea y comillas.
+  const clean = (v: string | undefined) => (v ?? '').trim().replace(/^["']|["']$/g, '').trim();
+  const host = clean(Deno.env.get('SMTP_HOST')) || 'smtp.gmail.com';
+  const user = clean(Deno.env.get('SMTP_USER'));
+  // Google muestra la contraseña de aplicación en grupos ("abcd efgh ijkl mnop"); la real no lleva espacios.
+  const rawPass = clean(Deno.env.get('SMTP_PASS'));
+  const pass = /gmail\.com$|googlemail\.com$/i.test(host) ? rawPass.replace(/\s+/g, '') : rawPass;
   if (!user || !pass) return json({ ok: false, code: 'smtp_not_configured', error: 'Faltan los secretos SMTP_USER y SMTP_PASS' }, 503);
-  const host = Deno.env.get('SMTP_HOST') ?? 'smtp.gmail.com';
-  const port = Number(Deno.env.get('SMTP_PORT') ?? '465');
-  const from = Deno.env.get('SMTP_FROM') ?? `LAM Virtual ACARS <${user}>`;
+  const port = Number(clean(Deno.env.get('SMTP_PORT')) || '465');
+  const from = clean(Deno.env.get('SMTP_FROM')) || `LAM Virtual ACARS <${user}>`;
 
   const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', key('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -98,6 +102,7 @@ Deno.serve(async (req) => {
             text: email.text,
             html: email.html,
             headers: { 'X-LAM-Notice': job.kind },
+            ...(email.attachments ? { attachments: email.attachments } : {}),
           });
           await admin.rpc('finish_email', { p_id: job.id, p_ok: true });
           sent++;

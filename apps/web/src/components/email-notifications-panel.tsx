@@ -28,7 +28,7 @@ const OPTIONS: { key: Category; label: string; hint: string }[] = [
   {
     key: 'requests',
     label: 'Mis solicitudes e inscripciones',
-    hint: 'Ingreso a aerolíneas, tours, eventos y aeronaves: cuando quedan pendientes, aprobadas o rechazadas, y si se cancela un evento.',
+    hint: 'Ingreso a aerolíneas, tours, eventos, entrenamientos y aeronaves: cuando quedan pendientes, aprobadas o rechazadas, y si un evento o entrenamiento se cancela o cambia de horario.',
   },
   {
     key: 'staff_replies',

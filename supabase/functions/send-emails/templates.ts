@@ -26,7 +26,8 @@ export type EmailJob = {
   data: Record<string, unknown>;
 };
 
-export type RenderedEmail = { subject: string; html: string; text: string };
+export type Attachment = { filename: string; content: string; contentType: string };
+export type RenderedEmail = { subject: string; html: string; text: string; attachments?: Attachment[] };
 
 const INK = '#0f1a2a';
 const MUTED = '#5b6778';
@@ -165,6 +166,11 @@ type Content = {
   path: string;
   airline?: unknown;
   why: string;
+  /** Botones extra antes del principal (Discord, calendario). */
+  buttons?: { label: string; href: string; color: string }[];
+  /** Nota corta debajo de los botones. */
+  note?: string;
+  attachments?: Attachment[];
 };
 
 const TONE_COLOR: Record<Tone, string> = { ok: ACCENT, danger: DANGER, warn: WARN, info: '#1d5fa8' };
@@ -238,13 +244,13 @@ function layout(c: Content, job: EmailJob, siteUrl: string): RenderedEmail {
               ${c.quote ? quoteHtml(c.quote) : ''}
               ${c.rows ? rowsHtml(c.rows) : ''}
               ${c.findings ? findingsHtml(c.findings) : ''}
-              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 22px 0;">
-                <tr>
-                  <td style="border-radius:6px;background:${ACCENT};">
-                    <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">${escapeHtml(c.cta)}</a>
-                  </td>
-                </tr>
-              </table>
+              <div style="margin:6px 0 ${c.note ? '8px' : '22px'} 0;">${[...(c.buttons ?? []), { label: c.cta, href: link, color: ACCENT }]
+                .map(
+                  (b) =>
+                    `<a href="${escapeHtml(b.href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;border-radius:6px;background:${b.color};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">${escapeHtml(b.label)}</a>`,
+                )
+                .join('')}</div>
+              ${c.note ? `<p style="margin:0 0 22px 0;font-size:13px;line-height:19px;color:${MUTED};">${escapeHtml(c.note)}</p>` : ''}
             </td>
           </tr>
           <tr>
@@ -279,8 +285,11 @@ function layout(c: Content, job: EmailJob, siteUrl: string): RenderedEmail {
       lines.push('');
     }
   }
-  lines.push(`${c.cta}: ${link}`, '', `${c.why} Elige qué avisos recibir en Settings: ${settings}`);
-  return { subject: c.subject, html, text: lines.join('\n') };
+  for (const b of c.buttons ?? []) lines.push(`${b.label}: ${b.href}`);
+  lines.push(`${c.cta}: ${link}`, '');
+  if (c.note) lines.push(c.note, '');
+  lines.push(`${c.why} Elige qué avisos recibir en Settings: ${settings}`);
+  return { subject: c.subject, html, text: lines.join('\n'), ...(c.attachments?.length ? { attachments: c.attachments } : {}) };
 }
 
 // -----------------------------------------------------------------------------
@@ -618,6 +627,276 @@ function aircraftRequest(job: EmailJob): Content {
   };
 }
 
+// -----------------------------------------------------------------------------
+// Entrenamientos: datos, horario, Discord, calendario (.ics y Google Calendar)
+// -----------------------------------------------------------------------------
+const DISCORD = '#5865f2';
+const GCAL = '#1a73e8';
+
+const TRAINING_CATEGORIES: Record<string, string> = {
+  flight_ops: 'Operaciones de vuelo',
+  aircraft: 'Operación de aeronaves',
+  procedures: 'Procedimientos y SOP',
+  navigation: 'Navegación',
+  atc: 'Comunicación y ATC',
+  weather: 'Meteorología',
+  theory: 'Teoría',
+  safety: 'Seguridad y CRM',
+  simulator: 'Simulador y conector',
+  other: 'Otro tema',
+};
+const TRAINING_LEVELS: Record<string, string> = { basic: 'Básico', intermediate: 'Intermedio', advanced: 'Avanzado' };
+
+function hm(d: Date, zone: string): string {
+  return new Intl.DateTimeFormat('es-MX', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+}
+function dayLabel(d: Date, zone: string, year = true): string {
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: zone,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(year ? { year: 'numeric' } : {}),
+  }).format(d);
+}
+function ymd(d: Date, zone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone, dateStyle: 'short' }).format(d);
+}
+
+/** «martes, 1 de diciembre de 2026 · 18:00–20:00 UTC (12:00–14:00 hora local)». */
+export function formatRange(start: unknown, end: unknown, zone: string | null): string | null {
+  const s = str(start);
+  const e = str(end);
+  if (!s || !e) return null;
+  const a = new Date(s);
+  const b = new Date(e);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+  const endDay = (z: string) => (ymd(a, z) === ymd(b, z) ? '' : ` del ${dayLabel(b, z, false)}`);
+  const utc = `${dayLabel(a, 'UTC')} · ${hm(a, 'UTC')}–${hm(b, 'UTC')}${endDay('UTC')} UTC`;
+  const z = validZone(zone);
+  if (!z) return utc;
+  const localDay = ymd(a, z) === ymd(a, 'UTC') ? '' : `${dayLabel(a, z, false)}, `;
+  return `${utc} (${localDay}${hm(a, z)}–${hm(b, z)}${endDay(z)} hora local)`;
+}
+
+function icsDate(iso: string): string {
+  return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
+function icsText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+}
+/** Las líneas de un ICS no deben pasar de 75 octetos; se continúan con un espacio. */
+function fold(line: string): string {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const out: string[] = [];
+  let current = '';
+  let size = 0;
+  for (const ch of line) {
+    const n = enc.encode(ch).length;
+    if (size + n > (out.length === 0 ? 75 : 74)) {
+      out.push(current);
+      current = '';
+      size = 0;
+    }
+    current += ch;
+    size += n;
+  }
+  out.push(current);
+  return out.join('\r\n ');
+}
+
+function instructorNames(d: Record<string, unknown>): string[] {
+  return Array.isArray(d.instructors) ? (d.instructors as unknown[]).map((n) => str(n)).filter((n): n is string => !!n) : [];
+}
+
+function trainingDetails(d: Record<string, unknown>, pageUrl: string): string {
+  const names = instructorNames(d);
+  return [
+    str(d.description) ?? '',
+    names.length ? `${names.length === 1 ? 'Instructor' : 'Instructores'}: ${names.join(', ')}` : '',
+    str(d.discord_url) ? `Discord${str(d.discord_channel) ? ` (${str(d.discord_channel)})` : ''}: ${str(d.discord_url)}` : '',
+    str(d.materials_url) ? `Material: ${str(d.materials_url)}` : '',
+    `LAM Virtual ACARS: ${pageUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
+ * Invitación de calendario. Mismo UID que el botón «Agregar a mi calendario» del
+ * sitio, así que actualizar o cancelar reemplaza el evento en vez de duplicarlo.
+ * SEQUENCE sube con cada cambio del entrenamiento (minutos desde 2026).
+ */
+export function trainingIcs(d: Record<string, unknown>, pageUrl: string, cancel: boolean, now: Date = new Date()): string {
+  const folio = str(d.folio) ?? 'TRN';
+  const updated = new Date(str(d.updated_at) ?? now.toISOString()).getTime();
+  const sequence = Math.max(1, Math.floor((updated - Date.UTC(2026, 0, 1)) / 60_000));
+  const location = str(d.discord_url) ?? (str(d.discord_channel) ? `Discord ${str(d.discord_channel)}` : null);
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//LAM Virtual ACARS//Training//ES',
+    'CALSCALE:GREGORIAN',
+    `METHOD:${cancel ? 'CANCEL' : 'PUBLISH'}`,
+    'BEGIN:VEVENT',
+    `UID:${folio.toLowerCase()}-${String(d.training_id ?? '')}@lam-virtual-acars`,
+    `SEQUENCE:${sequence}`,
+    `DTSTAMP:${icsDate(now.toISOString())}`,
+    `DTSTART:${icsDate(String(d.starts_at))}`,
+    `DTEND:${icsDate(String(d.ends_at))}`,
+    `SUMMARY:${icsText(`${folio} · ${str(d.title) ?? 'Entrenamiento'}`)}`,
+    `DESCRIPTION:${icsText(trainingDetails(d, pageUrl))}`,
+    location ? `LOCATION:${icsText(location)}` : '',
+    `URL:${pageUrl}`,
+    `STATUS:${cancel ? 'CANCELLED' : 'CONFIRMED'}`,
+    ...(cancel ? [] : ['BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(str(d.title) ?? folio)}`, 'END:VALARM']),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean);
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+export function googleCalendarUrl(d: Record<string, unknown>, pageUrl: string): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${str(d.folio) ?? 'TRN'} · ${str(d.title) ?? 'Entrenamiento'}`,
+    dates: `${icsDate(String(d.starts_at))}/${icsDate(String(d.ends_at))}`,
+    details: trainingDetails(d, pageUrl),
+  });
+  const location = str(d.discord_url);
+  if (location) params.set('location', location);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function trainingRows(d: Record<string, unknown>, zone: string | null): Row[] {
+  const names = instructorNames(d);
+  const minutes = (new Date(String(d.ends_at)).getTime() - new Date(String(d.starts_at)).getTime()) / 60_000;
+  const type = d.aircraft_type as { icao: string | null; name: string | null } | null;
+  const capacity = num(d.capacity);
+  return [
+    ['Entrenamiento', [str(d.folio), str(d.title)].filter(Boolean).join(' · ') || null],
+    ['Fecha y hora', formatRange(d.starts_at, d.ends_at, zone)],
+    ['Duración', Number.isFinite(minutes) && minutes > 0 ? formatMinutes(minutes) : null],
+    [names.length === 1 ? 'Instructor' : 'Instructores', names.length ? names.join(', ') : null],
+    ['Tema', TRAINING_CATEGORIES[String(d.category)] ?? null],
+    ['Nivel', TRAINING_LEVELS[String(d.level)] ?? null],
+    ['Aerolínea', airlineName(d.airline)],
+    ['Aeronave', type ? [type.icao, type.name && type.name !== type.icao ? type.name : null].filter(Boolean).join(' · ') : null],
+    ['Cupo', capacity ? `${capacity} participantes` : null],
+    ['Canal de Discord', str(d.discord_channel) ?? (str(d.discord_url) ? 'Servidor de Discord (botón abajo)' : null)],
+    ['Material', str(d.materials_url)],
+  ];
+}
+
+function trainingContent(job: EmailJob, siteUrl: string): Content {
+  const d = job.data;
+  const base = siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`;
+  const path = String(d.path ?? 'training');
+  const pageUrl = `${base}${path}`;
+  const folio = str(d.folio) ?? 'TRN';
+  const title = str(d.title) ?? 'Entrenamiento';
+  const label = `${folio} · ${title}`;
+  const discordUrl = str(d.discord_url);
+  const channel = str(d.discord_channel);
+  const start = new Date(String(d.starts_at));
+  const when = Number.isNaN(start.getTime()) ? '' : ` · ${new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(start)} UTC`;
+  const discordButton = discordUrl ? [{ label: channel ? `Entrar a Discord (${channel})` : 'Entrar a Discord', href: discordUrl, color: DISCORD }] : [];
+  const calendarButton = { label: 'Agregar a Google Calendar', href: googleCalendarUrl(d, pageUrl), color: GCAL };
+  const invite = (cancel: boolean): Attachment[] => [
+    { filename: `${folio}.ics`, content: trainingIcs(d, pageUrl, cancel), contentType: `text/calendar; charset=utf-8; method=${cancel ? 'CANCEL' : 'PUBLISH'}` },
+  ];
+  const quote = str(d.comment) ? { by: str(d.by), text: str(d.comment) } : undefined;
+  const rows = trainingRows(d, job.time_zone);
+  const common = { rows, path, airline: d.airline, why: WHY_REQUEST };
+  const discordHint = discordUrl
+    ? 'Conéctate al canal de Discord unos minutos antes de la hora de inicio.'
+    : channel
+      ? `La sesión es en Discord, canal ${channel}.`
+      : null;
+
+  if (job.kind === 'training_cancelled') {
+    const wasConfirmed = str(d.current_status) === 'approved';
+    return {
+      ...common,
+      subject: `Entrenamiento cancelado: ${label}`,
+      heading: 'Se canceló un entrenamiento en el que estás inscrito',
+      tone: 'danger',
+      intro: ['El entrenamiento ya no se realizará en este horario. Si se reprograma, tendrás que inscribirte de nuevo.'],
+      quote: str(d.cancel_reason) ? { by: 'Motivo', text: str(d.cancel_reason) } : undefined,
+      cta: 'Ver entrenamientos',
+      path: 'training',
+      note: wasConfirmed ? `Adjuntamos ${folio}.ics: ábrelo para quitarlo de tu calendario.` : undefined,
+      attachments: wasConfirmed ? invite(true) : undefined,
+    };
+  }
+
+  if (job.kind === 'training_rescheduled') {
+    const confirmed = (job.status ?? str(d.current_status)) === 'approved';
+    return {
+      ...common,
+      subject: `Cambio de horario: ${label}${when}`,
+      heading: 'Cambió el horario del entrenamiento',
+      tone: 'warn',
+      intro: [
+        `El entrenamiento ahora es el ${formatRange(d.starts_at, d.ends_at, job.time_zone) ?? 'nuevo horario que ves abajo'}.`,
+        confirmed
+          ? 'Tu lugar sigue confirmado. Adjuntamos la invitación actualizada para tu calendario.'
+          : 'Tu inscripción sigue pendiente de confirmación.',
+        ...(confirmed && discordHint ? [discordHint] : []),
+      ],
+      buttons: confirmed ? [...discordButton, calendarButton] : [],
+      cta: 'Ver el entrenamiento',
+      note: confirmed ? `Adjuntamos ${folio}.ics: ábrelo para actualizarlo en Outlook, Apple Calendar o Google Calendar.` : undefined,
+      attachments: confirmed ? invite(false) : undefined,
+    };
+  }
+
+  // training_registration
+  const status = job.status ?? str(d.current_status);
+  if (status === 'approved') {
+    return {
+      ...common,
+      subject: `Confirmado: ${label}${when}`,
+      heading: 'Tu lugar en el entrenamiento está confirmado',
+      tone: 'ok',
+      intro: [
+        `Te esperamos el ${formatRange(d.starts_at, d.ends_at, job.time_zone) ?? 'día y hora que ves abajo'}.`,
+        ...(discordHint ? [discordHint] : []),
+      ],
+      quote,
+      buttons: [...discordButton, calendarButton],
+      cta: 'Ver el entrenamiento',
+      note: `Adjuntamos ${folio}.ics con la invitación: ábrelo para agregarlo a Outlook, Apple Calendar o Google Calendar. Si cambia el horario te mandaremos otra.`,
+      attachments: invite(false),
+    };
+  }
+  if (status === 'rejected') {
+    return {
+      ...common,
+      subject: `Inscripción no aprobada: ${label}`,
+      heading: 'Tu inscripción al entrenamiento no fue aprobada',
+      tone: 'danger',
+      intro: ['Quien imparte el entrenamiento no aprobó tu inscripción esta vez. Revisa los próximos entrenamientos en Training.'],
+      quote,
+      cta: 'Ver otros entrenamientos',
+      path: 'training',
+    };
+  }
+  return {
+    ...common,
+    subject: `Inscripción recibida: ${label}`,
+    heading: 'Tu inscripción al entrenamiento está pendiente',
+    tone: 'warn',
+    intro: [
+      'Recibimos tu inscripción. El instructor o quien organiza la confirmará y te avisaremos por correo.',
+      'Cuando quede confirmada te mandaremos la invitación para tu calendario y el acceso a Discord.',
+    ],
+    quote: str(d.notes) ? { by: 'Tu nota', text: str(d.notes) } : undefined,
+    cta: 'Ver el entrenamiento',
+  };
+}
+
 function testEmail(): Content {
   return {
     subject: 'Correo de prueba de LAM Virtual ACARS',
@@ -659,6 +938,11 @@ export function renderEmail(job: EmailJob, siteUrl: string): RenderedEmail {
       break;
     case 'aircraft_request':
       content = aircraftRequest(job);
+      break;
+    case 'training_registration':
+    case 'training_rescheduled':
+    case 'training_cancelled':
+      content = trainingContent(job, siteUrl);
       break;
     case 'test':
       content = testEmail();
