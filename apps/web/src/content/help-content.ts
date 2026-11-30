@@ -124,6 +124,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
       ['Actualizaciones', 'El conector busca versiones nuevas solo cada 6 horas y con el botón «Buscar actualización» (arriba a la derecha). Si hay una, «Descargar e instalar» la descarga, comprueba su suma SHA-256, cierra el conector y lo abre ya actualizado; tu vinculación, tus vuelos pendientes y la bitácora se conservan. Con un vuelo en curso el botón se desactiva: termina o abandona el vuelo y después instala. Desde la versión 0.1.36; si tienes una anterior, descarga la 0.1.36 a mano una última vez.'],
       ['Siempre visible', 'El botón «Siempre visible» (debajo de «Buscar actualización», o en el menú del icono junto al reloj) deja la ventana del conector encima del simulador aunque estés usando MSFS. Funciona con MSFS en ventana o en pantalla completa sin bordes; en pantalla completa exclusiva Windows no deja dibujar ventanas encima. Para quitarlo pulsa «Quitar del frente». Se recuerda al volver a abrir el conector.'],
       ['Revocar', 'Si cambias de computadora o pierdes el equipo, revócalo en Settings → Dispositivos ACARS. Deja de enviar datos en su siguiente intento.'],
+      ['Olvidar equipo', 'En el conector, «Olvidar equipo» borra de esa PC el permiso de tu cuenta: ya no ves tus reservas ni inicias vuelos ahí, pero tus vuelos, PIREP y reservas no se borran, y los datos sin enviar se guardan hasta que la vuelvas a vincular. Antes pide confirmación y no se permite con un vuelo en curso. Para recuperar el acceso, pulsa «Vincular este equipo» y escribe el código en Settings → Dispositivos ACARS.'],
     ],
     note: 'PMDG 737 y 777: si el conector muestra «PMDG: falta activar los datos del SDK», pulsa «Activar» y vuelve a cargar el avión. Sin ese ajuste funciona igual, con las variables estándar del simulador.',
   },
@@ -499,6 +500,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-29', 'Conector 0.1.48: «Olvidar equipo» pide confirmación y explica qué pasará (no se borran tus vuelos ni PIREP) y cómo recuperar el acceso; con un vuelo en curso no se permite.'],
   ['2026-11-29', 'Conector 0.1.46: la APU del A380 de iniBuilds se detecta por su panel (MASTER SW y luz AVAIL): el PIREP registra cuándo se arranca y cuándo se apaga.'],
   ['2026-11-29', 'Fleet: base de tipos de SimBrief (unos 230, con fabricante, modelo, estela, motor, pasajeros y velocidad) para buscar el tipo al dar de alta un avión; el superadministrador la actualiza con «Actualizar desde SimBrief». Nueva política «Los pilotos registran aeronaves» (encendida por omisión): los pilotos dan de alta el avión que van a volar; apagada, lo solicitan al administrador.'],
   ['2026-11-29', 'Fleet: cualquier administrador o jefe de operaciones agrega tipos de aeronave al catálogo. Los pilotos solicitan en Fleet › Solicitudes el alta de un avión (tipo, matrícula sugerida, avión del simulador y nota); el administrador de la aerolínea la recibe con un aviso junto a Fleet en el menú, crea la aeronave con los datos de la solicitud o la rechaza con un motivo.'],
