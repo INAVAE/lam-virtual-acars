@@ -289,9 +289,9 @@ export type Database = {
         ]
       }
       email_preferences: {
-        Row: { pireps: boolean; requests: boolean; staff_replies: boolean; updated_at: string; user_id: string }
-        Insert: { pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id: string }
-        Update: { pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id?: string }
+        Row: { instructor: boolean; pireps: boolean; requests: boolean; staff_replies: boolean; updated_at: string; user_id: string }
+        Insert: { instructor?: boolean; pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id: string }
+        Update: { instructor?: boolean; pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id?: string }
         Relationships: []
       }
       inbox_state: {
@@ -2728,7 +2728,10 @@ export type Database = {
       get_inbox: { Args: never; Returns: Json }
       mark_inbox_seen: { Args: { p_at?: string }; Returns: string }
       get_email_preferences: { Args: never; Returns: Json }
-      set_email_preferences: { Args: { p_pireps: boolean; p_requests: boolean; p_staff_replies: boolean }; Returns: Json }
+      set_email_preferences: {
+        Args: { p_instructor?: boolean; p_pireps: boolean; p_requests: boolean; p_staff_replies: boolean }
+        Returns: Json
+      }
       get_email_status: { Args: never; Returns: Json }
       send_test_email: { Args: never; Returns: undefined }
       claim_email_batch: { Args: { p_limit?: number }; Returns: Json }

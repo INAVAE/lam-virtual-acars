@@ -815,6 +815,18 @@ function trainingContent(job: EmailJob, siteUrl: string): Content {
       ? `La sesión es en Discord, canal ${channel}.`
       : null;
 
+  if (job.kind === 'training_reminder') {
+    return {
+      ...common,
+      subject: `Recordatorio: ${label} · ${startLabel(d.starts_at, job.time_zone)}`,
+      heading: 'Tu entrenamiento empieza en unas horas',
+      tone: 'info',
+      intro: [`Empieza ${startSentence(d.starts_at, job.time_zone)}.`, ...(discordHint ? [discordHint] : [])],
+      buttons: discordButton,
+      cta: 'Ver el entrenamiento',
+    };
+  }
+
   if (job.kind === 'training_cancelled') {
     const wasConfirmed = str(d.current_status) === 'approved';
     return {
@@ -897,6 +909,86 @@ function trainingContent(job: EmailJob, siteUrl: string): Content {
   };
 }
 
+/** «19:00 hora local» (o «01:00 UTC» si no hay zona). */
+function startLabel(value: unknown, zone: string | null): string {
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return '';
+  const z = validZone(zone);
+  return z ? `${hm(d, z)} hora local` : `${hm(d, 'UTC')} UTC`;
+}
+
+/** «hoy a las 19:00 hora local (01:00 UTC)», o «mañana…» / «el jueves 3 de diciembre…». */
+function startSentence(value: unknown, zone: string | null, now: Date = new Date()): string {
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return 'pronto';
+  const z = validZone(zone) ?? 'UTC';
+  const today = ymd(now, z);
+  const tomorrow = ymd(new Date(now.getTime() + 86_400_000), z);
+  const day = ymd(d, z) === today ? 'hoy' : ymd(d, z) === tomorrow ? 'mañana' : `el ${dayLabel(d, z, false)}`;
+  return z === 'UTC' ? `${day} a las ${hm(d, 'UTC')} UTC` : `${day} a las ${hm(d, z)} hora local (${hm(d, 'UTC')} UTC)`;
+}
+
+const WHY_INSTRUCTOR = 'Recibes este correo porque impartes u organizas este entrenamiento en LAM Virtual ACARS.';
+
+function pilotCode(v: unknown): string | null {
+  const n = num(v);
+  return n === null ? null : `LAM${String(Math.round(n)).padStart(4, '0')}`;
+}
+
+function instructorContent(job: EmailJob): Content {
+  const d = job.data;
+  const folio = str(d.folio) ?? 'TRN';
+  const label = `${folio} · ${str(d.title) ?? 'Entrenamiento'}`;
+  const approved = num(d.approved_count) ?? 0;
+  const pending = num(d.pending_count) ?? 0;
+  const capacity = num(d.capacity);
+  const seats = capacity ? `${approved} de ${capacity}` : String(approved);
+  const discordUrl = str(d.discord_url);
+  const channel = str(d.discord_channel);
+  const basics: Row[] = [
+    ['Entrenamiento', label],
+    ['Fecha y hora', formatRange(d.starts_at, d.ends_at, job.time_zone)],
+    ['Canal de Discord', channel],
+  ];
+  const common = { path: String(d.path ?? 'training'), airline: d.airline, why: WHY_INSTRUCTOR };
+
+  if (job.status === 'reminder') {
+    const names = Array.isArray(d.participants) ? (d.participants as unknown[]).map((n) => str(n)).filter(Boolean).join(', ') : '';
+    return {
+      ...common,
+      subject: `Recordatorio: impartes ${label} · ${startLabel(d.starts_at, job.time_zone)}`,
+      heading: 'Tu entrenamiento empieza en unas horas',
+      tone: 'info',
+      intro: [
+        `Empieza ${startSentence(d.starts_at, job.time_zone)}. ${approved === 1 ? 'Hay 1 piloto confirmado.' : `Hay ${approved} pilotos confirmados.`}`,
+        ...(pending > 0 ? [pending === 1 ? 'Queda 1 inscripción sin revisar.' : `Quedan ${pending} inscripciones sin revisar.`] : []),
+      ],
+      rows: [...basics, ['Confirmados', names || null], ['Cupo', capacity ? seats : null], ['Sin revisar', pending ? String(pending) : null]],
+      buttons: discordUrl ? [{ label: channel ? `Entrar a Discord (${channel})` : 'Entrar a Discord', href: discordUrl, color: DISCORD }] : [],
+      cta: 'Abrir el entrenamiento',
+      note: 'Al terminar, marca en el entrenamiento quién completó y quién no asistió: completar aparece en el perfil del piloto.',
+    };
+  }
+
+  const pilot = str(d.pilot) ?? 'Un piloto';
+  const code = pilotCode(d.pilot_number);
+  return {
+    ...common,
+    subject: `Inscripción por confirmar: ${label}`,
+    heading: `${pilot} se inscribió a tu entrenamiento`,
+    tone: 'warn',
+    intro: ['Confírmala o recházala desde el entrenamiento. Al confirmarla le llega su invitación para el calendario con el acceso a Discord.'],
+    quote: str(d.notes) ? { by: `Nota de ${pilot}`, text: str(d.notes) } : undefined,
+    rows: [
+      ['Piloto', code ? `${pilot} (${code})` : pilot],
+      ...basics,
+      ['Confirmados', seats],
+      ['Sin revisar', String(pending)],
+    ],
+    cta: 'Revisar inscripciones',
+  };
+}
+
 function testEmail(): Content {
   return {
     subject: 'Correo de prueba de LAM Virtual ACARS',
@@ -942,7 +1034,11 @@ export function renderEmail(job: EmailJob, siteUrl: string): RenderedEmail {
     case 'training_registration':
     case 'training_rescheduled':
     case 'training_cancelled':
+    case 'training_reminder':
       content = trainingContent(job, siteUrl);
+      break;
+    case 'training_instructor':
+      content = instructorContent(job);
       break;
     case 'test':
       content = testEmail();

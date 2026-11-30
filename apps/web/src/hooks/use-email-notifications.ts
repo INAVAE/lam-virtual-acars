@@ -7,6 +7,10 @@ export type EmailPreferences = {
   pireps: boolean;
   requests: boolean;
   staff_replies: boolean;
+  /** Avisos para quien imparte u organiza entrenamientos. */
+  instructor: boolean;
+  /** Puede programar entrenamientos o es instructor de alguno: se le muestra «instructor». */
+  can_instruct: boolean;
 };
 
 export type EmailStatus = {
@@ -31,7 +35,14 @@ export function useEmailPreferences() {
       const { data, error } = await getSupabase().rpc('get_email_preferences');
       if (error) throw error;
       const p = (data ?? {}) as Partial<EmailPreferences>;
-      return { email: p.email ?? null, pireps: p.pireps ?? true, requests: p.requests ?? true, staff_replies: p.staff_replies ?? true };
+      return {
+        email: p.email ?? null,
+        pireps: p.pireps ?? true,
+        requests: p.requests ?? true,
+        staff_replies: p.staff_replies ?? true,
+        instructor: p.instructor ?? true,
+        can_instruct: p.can_instruct ?? false,
+      };
     },
   });
 }
@@ -40,11 +51,12 @@ export function useSetEmailPreferences() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (prefs: Omit<EmailPreferences, 'email'>) => {
+    mutationFn: async (prefs: Omit<EmailPreferences, 'email' | 'can_instruct'>) => {
       const { data, error } = await getSupabase().rpc('set_email_preferences', {
         p_pireps: prefs.pireps,
         p_requests: prefs.requests,
         p_staff_replies: prefs.staff_replies,
+        p_instructor: prefs.instructor,
       });
       if (error) throw error;
       return data as unknown as EmailPreferences;
