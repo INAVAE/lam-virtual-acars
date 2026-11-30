@@ -1020,13 +1020,17 @@ function trainingRow(n, over) {
     starts_at: hoursFromNow(48), ends_at: hoursFromNow(50), capacity: null, status: 'scheduled', cancel_reason: null,
     discord_url: 'https://discord.gg/lamvirtual', discord_channel: '#training', materials_url: null, aircraft_type: null,
     airline: { id: id(101), name: 'Líneas Aéreas Mexicanas', icao_code: 'MXL', logo_path: 'airlines/lineas-aereas-mexicanas.png', brand_primary_color: '#0b7a5a' },
-    instructor: { user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null },
+    instructors: [{ user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null }],
     created_by: { user_id: USER_ID, display_name: 'Piloto de Prueba', pilot_number: 1001 },
     approved: 0, pending: 0, completed: 0, my_registration: null, can_manage: false, ...over,
   };
 }
 const TRAININGS = [
   trainingRow(1, { title: 'SOP del A320: del arranque al despegue', category: 'aircraft', level: 'intermediate', starts_at: hoursFromNow(30), ends_at: hoursFromNow(32), capacity: 12, approved: 7, pending: 3,
+    instructors: [
+      { user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null },
+      { user_id: null, display_name: 'Cap. Laura Méndez', pilot_number: null, avatar_url: null },
+    ],
     discord_channel: '#training-a320', aircraft_type: { id: 1, icao_code: 'A320', model: 'A320' }, can_manage: true,
     description: 'Flujo de cabina del A320 de Fenix: preparación, arranque, rodaje y despegue con los SOP de LAM. Ten el simulador abierto en MMMX con el avión en frío.' }),
   trainingRow(2, { title: 'Fraseología IVAO en español e inglés', category: 'atc', starts_at: hoursFromNow(80), ends_at: hoursFromNow(81.5), approved: 15,
@@ -1043,7 +1047,7 @@ function trainingDetail(trainingId) {
   const t = TRAININGS.find((x) => x.id === trainingId) ?? TRAININGS[0];
   const pilot = (n, name, airlines) => ({ user_id: id(2800 + n), display_name: name, pilot_number: 1010 + n, avatar_url: null, discord_username: name.split(' ')[0].toLowerCase(), airlines });
   return {
-    ...t, can_join: true, aircraft_type_id: t.aircraft_type?.id ?? null, airline_id: t.airline?.id ?? null, instructor_id: t.instructor?.user_id ?? null, instructor_name: null,
+    ...t, can_join: true, aircraft_type_id: t.aircraft_type?.id ?? null, airline_id: t.airline?.id ?? null,
     registrations: [
       { id: id(2901), status: 'pending', result: null, notes: 'Vuelo el A320 de Fenix desde hace un año', review_comment: null, created_at: minsAgo(120), reviewed_at: null, result_at: null, pilot: pilot(1, 'Carlos Ruiz', 'MXL') },
       { id: id(2902), status: 'pending', result: null, notes: null, review_comment: null, created_at: minsAgo(90), reviewed_at: null, result_at: null, pilot: pilot(2, 'Hamad Al-Thani', 'QTR') },
@@ -1205,7 +1209,10 @@ async function handleSupabase(route) {
     tour_leg_aircraft_options: AIRCRAFT_OPTIONS.map((o, i) => (i === AIRCRAFT_OPTIONS.length - 1 ? { ...o, block_reason: 'type_not_allowed' } : o)),
     get_pilot_trainings: PILOT_TRAININGS,
     get_trainings: TRAININGS_LIST,
-    search_training_instructors: [{ user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null }],
+    search_training_instructors: [
+      { user_id: id(2501), display_name: 'Ana Torres', pilot_number: 1002, avatar_url: null, airlines: 'MXL' },
+      { user_id: id(2502), display_name: 'Jesús Medina', pilot_number: 1003, avatar_url: null, airlines: 'MXL, QTR' },
+    ],
   };
   const rpcName = url.pathname.startsWith('/rest/v1/rpc/') ? url.pathname.slice('/rest/v1/rpc/'.length) : null;
   if (rpcName === 'get_live_flight_route') {
