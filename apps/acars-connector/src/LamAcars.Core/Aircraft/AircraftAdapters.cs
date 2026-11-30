@@ -278,6 +278,7 @@ public static class AdapterRegistry
     private static readonly IAircraftAdapter[] Adapters =
     {
         new FenixAdapter(),
+        new IniBuildsA380Adapter(),
         new Pmdg737Adapter(),
         new Pmdg777Adapter(),
         new GenericAdapter(),

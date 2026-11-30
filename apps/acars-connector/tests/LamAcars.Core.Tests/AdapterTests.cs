@@ -34,6 +34,8 @@ public class AdapterTests
     [InlineData("PMDG 777-300ER Aeromexico", typeof(Pmdg777Adapter))]
     [InlineData("777F", typeof(Pmdg777Adapter))]
     [InlineData("Airbus A320neo Asobo", typeof(GenericAdapter))]
+    [InlineData("A380-800 RR Basic (User)", typeof(IniBuildsA380Adapter))]
+    [InlineData("A380-800 EA Basic", typeof(IniBuildsA380Adapter))]
     public void Elige_el_adaptador_por_la_aeronave(string title, Type expected) =>
         Assert.Equal(expected, AdapterRegistry.For(new AircraftIdentity(title, null, null, null)).GetType());
 
