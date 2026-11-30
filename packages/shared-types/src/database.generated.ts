@@ -288,6 +288,12 @@ export type Database = {
           },
         ]
       }
+      inbox_state: {
+        Row: { seen_at: string; updated_at: string; user_id: string }
+        Insert: { seen_at?: string; updated_at?: string; user_id: string }
+        Update: { seen_at?: string; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       aircraft_type_library: {
         Row: {
           ceiling_ft: number | null
@@ -2713,6 +2719,8 @@ export type Database = {
       get_aircraft_requests: { Args: { p_airline_id: string }; Returns: Json }
       add_aircraft_type_from_library: { Args: { p_library_id: string }; Returns: number }
       count_pending_aircraft_requests: { Args: never; Returns: number }
+      get_inbox: { Args: never; Returns: Json }
+      mark_inbox_seen: { Args: { p_at?: string }; Returns: string }
       request_aircraft: { Args: { p_airline_id: string; p_request: Json }; Returns: string }
       cancel_aircraft_request: { Args: { p_request_id: string }; Returns: undefined }
       resolve_aircraft_request: {

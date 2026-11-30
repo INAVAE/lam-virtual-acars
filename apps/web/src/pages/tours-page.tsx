@@ -1,5 +1,5 @@
 import { Award, Flag, Plus, Route as RouteIcon, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { AirlineLogo } from '@/components/airline-logo';
 import { TourBadge } from '@/components/tour-badge';
@@ -9,6 +9,7 @@ import { buttonClasses } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
+import { useParamState } from '@/hooks/use-param-state';
 import { useTours } from '@/hooks/use-tours';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -101,7 +102,7 @@ function TourCard({ tour }: { tour: TourSummary }) {
 export function ToursPage() {
   const tours = useTours();
   const { user } = useAuth();
-  const [view, setView] = useState<View>('available');
+  const [view, setView] = useParamState<View>('view', ['available', 'mine', 'manage', 'past'], 'available');
 
   const groups = useMemo(() => {
     const all = tours.data ?? [];

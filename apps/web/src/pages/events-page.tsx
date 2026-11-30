@@ -1,5 +1,5 @@
 import { CalendarClock, Plus, Trophy, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { AirlineLogo } from '@/components/airline-logo';
 import { Alert } from '@/components/ui/alert';
@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
 import { useEvents } from '@/hooks/use-events';
 import { useNow } from '@/hooks/use-now';
+import { useParamState } from '@/hooks/use-param-state';
 import { useAuth } from '@/lib/auth';
 import { describeError } from '@/lib/errors';
 import {
@@ -90,7 +91,7 @@ export function EventsPage() {
   const events = useEvents();
   const { user } = useAuth();
   const now = useNow(30_000);
-  const [view, setView] = useState<View>('upcoming');
+  const [view, setView] = useParamState<View>('view', ['upcoming', 'mine', 'manage', 'past'], 'upcoming');
 
   const groups = useMemo(() => {
     const all = events.data ?? [];

@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
+import { useParamState } from '@/hooks/use-param-state';
 import { combineStatistics, usePilotStatistics, usePirepPrograms, usePireps, type PirepListItem, type PirepListView } from '@/hooks/use-pireps';
 import { ProgramTag } from '@/components/program-tag';
 import { useAuth } from '@/lib/auth';
@@ -159,8 +160,8 @@ export function PirepsPage() {
   const { selected, isOrgAdmin } = useAirlineScope();
   const permissions = useAirlinePermissions(selected?.id);
   const canReview = selected ? permissions.canStaff : isOrgAdmin;
-  const [view, setView] = useState<PirepListView>('mine');
-  const [status, setStatus] = useState<PirepStatus | 'all'>('all');
+  const [view, setView] = useParamState<PirepListView>('view', ['mine', 'review', 'airline'], 'mine');
+  const [status, setStatus] = useParamState<PirepStatus | 'all'>('status', ['all', 'pending', 'accepted', 'rejected', 'archived'], 'all');
   const [query, setQuery] = useState('');
   const effectiveView = canReview ? view : 'mine';
   const pireps = usePireps(effectiveView, selected?.id ?? null, status, isOrgAdmin);

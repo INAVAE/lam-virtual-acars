@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ConfirmButton } from '@/components/confirm-button';
 import { AllPendingRequests, PilotDirectory } from '@/components/pilot-directory';
 import { SelectAll } from '@/components/select-all';
+import { useParamState } from '@/hooks/use-param-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -287,7 +288,7 @@ function MemberActions({
 function PilotsView({ airline }: { airline: Airline }) {
   const permissions = useAirlinePermissions(airline.id);
   const members = useAirlineMembers(airline.id);
-  const [view, setView] = useState<View>('members');
+  const [view, setView] = useParamState<View>('view', ['members', 'all', 'pending', 'inactive'], 'members');
   const directory = usePilotDirectory(view === 'all');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<AirlineMember | null>(null);
@@ -492,7 +493,7 @@ function PeersView({ airline }: { airline: Airline }) {
 
 /** Vista de LAM (todas las aerolíneas) del superadministrador: directorio y solicitudes de todas. */
 function AllAirlinesView() {
-  const [view, setView] = useState<'members' | 'pending'>('members');
+  const [view, setView] = useParamState<'members' | 'pending'>('view', ['members', 'pending'], 'members');
   const directory = usePilotDirectory();
   const rows = directory.data ?? [];
   return (

@@ -1222,6 +1222,20 @@ async function handleSupabase(route) {
     get_pilot_trainings: PILOT_TRAININGS,
     get_trainings: TRAININGS_LIST,
     count_pending_aircraft_requests: 1,
+    get_inbox: {
+      seen_at: minsAgo(600),
+      tasks: [
+        { kind: 'pirep_review', airline_id: id(101), airline_code: 'MXL', ref_id: null, ref_title: null, count: 3, oldest_at: minsAgo(1500), first_id: null },
+        { kind: 'membership', airline_id: id(101), airline_code: 'MXL', ref_id: null, ref_title: null, count: 1, oldest_at: minsAgo(300), first_id: id(3301) },
+        { kind: 'tour_enrollment', airline_id: id(101), airline_code: 'MXL', ref_id: id(1600), ref_title: 'Joyas de México', count: 2, oldest_at: minsAgo(90), first_id: null },
+      ],
+      updates: [
+        { kind: 'pirep_comment', id: id(3401), ref_id: PIREP_ID, title: 'PIREP-2026-00031', detail: 'Revisa el combustible de reserva la próxima vez.', status: 'staff', actor: 'Jesús Medina', at: minsAgo(25), unread: true },
+        { kind: 'aircraft_request', id: id(3102), ref_id: id(101), title: 'XA-MXQ · Airbus A320', detail: 'Lista para volar', status: 'created', actor: 'Ana Torres', at: minsAgo(400), unread: true },
+        { kind: 'pirep_reviewed', id: PIREP_ID, ref_id: PIREP_ID, title: 'PIREP-2026-00030 · MMMX–MMUN', detail: null, status: 'accepted', actor: 'Jesús Medina', at: minsAgo(2900), unread: false },
+      ],
+    },
+    mark_inbox_seen: new Date().toISOString(),
     get_aircraft_requests: {
       can_resolve: true,
       can_request: true,
@@ -1430,6 +1444,14 @@ await shoot('78-pilots-all-airlines', 'pilots', {
 await shoot('79-pilots-lam', 'pilots', { waitFor: 'Jorge Lara' });
 await shoot('05-fleet', 'fleet', { airlineId: MXL.id, waitFor: 'XA-MXA' });
 await shoot('80-fleet-requests', 'fleet?tab=requests', { airlineId: MXL.id, waitFor: 'Para el tour transatlántico' });
+await shoot('82-inbox', '', {
+  airlineId: MXL.id,
+  fullPage: false,
+  action: async (page) => {
+    await page.getByRole('button', { name: /^Buzón: 6 pendientes por atender y 2 avisos sin leer/ }).click();
+    await page.getByRole('dialog', { name: 'Buzón' }).getByText('Joyas de México').waitFor();
+  },
+});
 await shoot('81-aircraft-type-picker', 'fleet', {
   airlineId: MXL.id,
   waitFor: 'XA-MXA',

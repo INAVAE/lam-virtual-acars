@@ -15,6 +15,7 @@ import { formatLocalDateTime, formatPilotNumber, formatRoles } from '@/lib/forma
 import { getSupabase } from '@/lib/supabase';
 import { cn } from '@/lib/cn';
 import { useTheme } from '@/lib/theme';
+import { InboxButton } from './inbox-button';
 import { UtcClock } from './utc-clock';
 
 const ALL_AIRLINES = '__all__';
@@ -278,6 +279,7 @@ export function TopBar({
       <AirlineSwitcher />
       <div className="ml-auto flex items-center gap-1 sm:gap-3">
         <UtcClock className="hidden md:flex" />
+        <InboxButton />
         <HelpButton />
         <LanguageSwitcher />
         <ThemeToggle />
