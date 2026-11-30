@@ -1236,8 +1236,8 @@ async function handleSupabase(route) {
       ],
     },
     mark_inbox_seen: new Date().toISOString(),
-    get_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: false },
-    set_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: true },
+    get_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: false, instructor: true, can_instruct: true },
+    set_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: true, instructor: true, can_instruct: true },
     get_email_status: { sent_7d: 42, pending: 0, failed_7d: 1, oldest_pending_at: null, last_sent_at: minsAgo(12), last_error: null },
     send_test_email: null,
     get_aircraft_requests: {

@@ -141,7 +141,7 @@ select is(pg_temp.outbox_count(), 1, 'Repetir un cambio no duplica avisos');
 -- 6. Preferencias: quien apaga una categoría no la recibe
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000e602"}';
-select is(get_email_preferences() - 'email', '{"pireps": true, "requests": true, "staff_replies": true}'::jsonb, 'Sin elegir, todo activado');
+select is(get_email_preferences() - 'email' - 'can_instruct', '{"pireps": true, "requests": true, "staff_replies": true, "instructor": true}'::jsonb, 'Sin elegir, todo activado');
 select is((set_email_preferences(true, false, true) ->> 'requests')::boolean, false, 'El piloto apaga los avisos de solicitudes');
 select throws_ok($$select set_email_preferences(true, null, true)$$, '22004', null, 'Cada preferencia es obligatoria');
 select throws_ok($$update email_preferences set requests = true$$, '42501', null, 'Las preferencias no se cambian directo');

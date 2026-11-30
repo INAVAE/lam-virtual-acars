@@ -17,7 +17,7 @@ import { describeError } from '@/lib/errors';
 import { formatLocalDateTime } from '@/lib/format';
 import { inboxAge } from '@/lib/inbox';
 
-type Category = Exclude<keyof EmailPreferences, 'email'>;
+type Category = Exclude<keyof EmailPreferences, 'email' | 'can_instruct'>;
 
 const OPTIONS: { key: Category; label: string; hint: string }[] = [
   {
@@ -28,12 +28,17 @@ const OPTIONS: { key: Category; label: string; hint: string }[] = [
   {
     key: 'requests',
     label: 'Mis solicitudes e inscripciones',
-    hint: 'Ingreso a aerolíneas, tours, eventos, entrenamientos y aeronaves: cuando quedan pendientes, aprobadas o rechazadas, y si un evento o entrenamiento se cancela o cambia de horario.',
+    hint: 'Ingreso a aerolíneas, tours, eventos, entrenamientos y aeronaves: cuando quedan pendientes, aprobadas o rechazadas, si un evento o entrenamiento se cancela o cambia de horario, y el recordatorio 3 horas antes de tu entrenamiento.',
   },
   {
     key: 'staff_replies',
     label: 'Respuestas del staff',
     hint: 'Comentarios del staff en tus PIREP y respuestas a tus reportes de incidencia.',
+  },
+  {
+    key: 'instructor',
+    label: 'Si impartes entrenamientos',
+    hint: 'Cada inscripción nueva por confirmar y un recordatorio 3 horas antes con la lista de confirmados.',
   },
 ];
 
@@ -107,7 +112,13 @@ export function EmailNotificationsPanel() {
 
   async function toggle(key: Category, value: boolean) {
     if (!prefs.data) return;
-    const next = { pireps: prefs.data.pireps, requests: prefs.data.requests, staff_replies: prefs.data.staff_replies, [key]: value };
+    const next = {
+      pireps: prefs.data.pireps,
+      requests: prefs.data.requests,
+      staff_replies: prefs.data.staff_replies,
+      instructor: prefs.data.instructor,
+      [key]: value,
+    };
     try {
       await save.mutateAsync(next);
       const label = OPTIONS.find((o) => o.key === key)?.label ?? '';
@@ -128,7 +139,7 @@ export function EmailNotificationsPanel() {
         <span>{`Se envían a ${p.email ?? 'tu correo'}. Para cambiar tu correo, escribe al superadministrador.`}</span>
       </p>
       <div className="mt-4 space-y-3">
-        {OPTIONS.map((o) => (
+        {OPTIONS.filter((o) => o.key !== 'instructor' || p.can_instruct).map((o) => (
           <Checkbox
             key={o.key}
             id={`email-${o.key}`}
