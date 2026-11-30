@@ -26,7 +26,8 @@ export interface TrainingSummary {
   materials_url: string | null;
   aircraft_type: { id: number; icao_code: string; model: string } | null;
   airline: { id: string; name: string; icao_code: string | null; logo_path: string | null; brand_primary_color: string } | null;
-  instructor: TrainingPerson | null;
+  /** En orden; de LAM (user_id) o externos (user_id null). */
+  instructors: TrainingPerson[];
   created_by: { user_id: string; display_name: string; pilot_number: number } | null;
   approved: number;
   pending: number;
@@ -65,10 +66,10 @@ export interface TrainingDetail extends TrainingSummary {
   can_join: boolean;
   aircraft_type_id: number | null;
   airline_id: string | null;
-  instructor_id: string | null;
-  instructor_name: string | null;
   registrations: TrainingRegistration[];
 }
+
+export type TrainingInstructorInput = { user_id: string; name?: never } | { name: string; user_id?: never };
 
 export interface TrainingInput {
   title: string;
@@ -80,8 +81,8 @@ export interface TrainingInput {
   starts_at: string;
   ends_at: string;
   capacity: number | null;
-  instructor_id: string | null;
-  instructor_name: string | null;
+  /** De 1 a 6: { user_id } para un piloto de LAM o { name } para un externo. */
+  instructors: TrainingInstructorInput[];
   discord_url: string | null;
   discord_channel: string | null;
   materials_url: string | null;
@@ -95,6 +96,7 @@ export interface PilotTraining {
   level: TrainingLevel;
   starts_at: string;
   completed_at: string;
+  /** Nombres de los instructores separados por coma. */
   instructor: string | null;
 }
 

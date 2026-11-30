@@ -31,22 +31,22 @@ set local role authenticated;
 -- Un piloto no programa
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000fd13"}';
 select throws_ok($$select save_training(null, jsonb_build_object('title', 'Mi curso', 'category', 'theory', 'starts_at', now() + interval '2 days',
-  'ends_at', now() + interval '2 days 2 hours', 'instructor_name', 'Alguien'))$$, '42501', null, 'Un piloto no programa entrenamientos');
+  'ends_at', now() + interval '2 days 2 hours', 'instructors', jsonb_build_array(jsonb_build_object('name', 'Alguien'))))$$, '42501', null, 'Un piloto no programa entrenamientos');
 
 -- El administrador programa
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000fd11"}';
 select lives_ok($$insert into ids select 'trn', save_training(null, jsonb_build_object(
   'title', 'Procedimientos SOP del A320', 'category', 'aircraft', 'level', 'intermediate', 'description', 'Flujo de cabina',
   'starts_at', now() + interval '2 days', 'ends_at', now() + interval '2 days 2 hours', 'capacity', 1,
-  'instructor_id', '00000000-0000-0000-0000-00000000fd12', 'airline_id', (select a1 from t),
+  'instructors', jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-0000-0000-00000000fd12')), 'airline_id', (select a1 from t),
   'discord_url', 'https://discord.gg/lamvirtual', 'discord_channel', '#training-a320'))$$, 'Un administrador programa un entrenamiento');
 select matches((select get_training((select v from ids where k = 'trn')) ->> 'folio'), '^TRN-[0-9]{4}-[0-9]{4}$', 'Recibe folio TRN');
 select throws_ok($$select save_training(null, jsonb_build_object('title', 'Al revés', 'category', 'theory', 'starts_at', now() + interval '2 days',
-  'ends_at', now() + interval '1 day', 'instructor_name', 'Alguien'))$$, '22023', null, 'El fin debe ser posterior al inicio');
+  'ends_at', now() + interval '1 day', 'instructors', jsonb_build_array(jsonb_build_object('name', 'Alguien'))))$$, '22023', null, 'El fin debe ser posterior al inicio');
 select throws_ok($$select save_training(null, jsonb_build_object('title', 'Sin instructor', 'category', 'theory', 'starts_at', now() + interval '2 days',
   'ends_at', now() + interval '2 days 1 hour'))$$, '22023', null, 'Necesita instructor');
 select throws_ok($$select save_training(null, jsonb_build_object('title', 'Discord falso', 'category', 'theory', 'starts_at', now() + interval '2 days',
-  'ends_at', now() + interval '2 days 1 hour', 'instructor_name', 'Alguien', 'discord_url', 'https://evil.example/x'))$$, '23514', null,
+  'ends_at', now() + interval '2 days 1 hour', 'instructors', jsonb_build_array(jsonb_build_object('name', 'Alguien')), 'discord_url', 'https://evil.example/x'))$$, '23514', null,
   'El enlace de Discord se valida');
 select throws_ok($$select * from trainings$$, '42501', null, 'La tabla no se lee directo');
 

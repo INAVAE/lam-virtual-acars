@@ -3,6 +3,7 @@ import {
   buildTrainingIcs,
   dateKeyIn,
   googleCalendarUrl,
+  instructorLine,
   isDiscordUrl,
   isoToZonedInput,
   monthGrid,
@@ -21,7 +22,7 @@ const T = {
   status: 'scheduled' as const,
   discord_url: 'https://discord.gg/lamvirtual',
   discord_channel: '#training-a320',
-  instructor: { display_name: 'Capitana Ruiz' },
+  instructors: [{ display_name: 'Capitana Ruiz' }],
 };
 
 describe('zonas horarias', () => {
@@ -82,6 +83,11 @@ describe('ICS', () => {
     const url = googleCalendarUrl(T, 'https://example.com/t');
     expect(url).toContain('dates=20261110T010000Z%2F20261110T030000Z');
     expect(url).toContain('location=https%3A%2F%2Fdiscord.gg%2Flamvirtual');
+  });
+  it('nombra a uno o a varios instructores', () => {
+    expect(instructorLine([{ display_name: 'Capitana Ruiz' }])).toBe('Instructor: Capitana Ruiz');
+    expect(instructorLine([{ display_name: 'Capitana Ruiz' }, { display_name: 'Cap. Externo' }])).toBe('Instructores: Capitana Ruiz, Cap. Externo');
+    expect(instructorLine([])).toBe('');
   });
   it('valida el enlace de Discord', () => {
     expect(isDiscordUrl('https://discord.gg/lamvirtual')).toBe(true);

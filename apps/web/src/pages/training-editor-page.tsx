@@ -1,9 +1,10 @@
-import { ArrowLeft, Search, X } from 'lucide-react';
+import { ArrowLeft, Plus, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/avatar';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
@@ -31,24 +32,16 @@ import {
 } from '@/lib/training';
 
 type InstructorMode = 'lam' | 'external';
+type InstructorDraft = { key: string; kind: 'lam'; person: TrainingPerson } | { key: string; kind: 'external'; name: string };
 
-function InstructorPicker({ value, onChange }: { value: TrainingPerson | null; onChange: (p: TrainingPerson | null) => void }) {
+const MAX_INSTRUCTORS = 6;
+let draftKey = 0;
+const nextKey = () => `i${++draftKey}`;
+
+function InstructorSearch({ exclude, onPick }: { exclude: Set<string>; onPick: (p: TrainingPerson) => void }) {
   const [query, setQuery] = useState('');
-  const results = useInstructorSearch(query, value === null);
-  if (value) {
-    return (
-      <div className="flex items-center gap-2 rounded-md border border-line px-3 py-2">
-        <Avatar name={value.display_name} url={value.avatar_url} size="xs" />
-        <span className="text-sm">
-          {value.display_name}
-          {value.pilot_number ? <span className="ml-1.5 font-mono text-xs text-muted">{formatPilotNumber(value.pilot_number)}</span> : null}
-        </span>
-        <button type="button" className="ml-auto rounded p-1 text-muted hover:text-ink" onClick={() => onChange(null)} aria-label="Cambiar instructor">
-          <X className="size-4" aria-hidden />
-        </button>
-      </div>
-    );
-  }
+  const results = useInstructorSearch(query, true);
+  const found = (results.data ?? []).filter((p) => p.user_id && !exclude.has(p.user_id));
   return (
     <div className="space-y-1.5">
       <div className="relative">
@@ -57,12 +50,19 @@ function InstructorPicker({ value, onChange }: { value: TrainingPerson | null; o
       </div>
       {query.trim().length >= 2 ? (
         <ul className="max-h-48 overflow-y-auto rounded-md border border-line" aria-label="Pilotos encontrados">
-          {(results.data ?? []).length === 0 ? (
+          {found.length === 0 ? (
             <li className="px-3 py-2 text-sm text-muted">{results.isFetching ? 'Buscando…' : 'Sin resultados'}</li>
           ) : (
-            results.data!.map((p) => (
+            found.map((p) => (
               <li key={p.user_id}>
-                <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => onChange(p)}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-2"
+                  onClick={() => {
+                    onPick(p);
+                    setQuery('');
+                  }}
+                >
                   <Avatar name={p.display_name} url={p.avatar_url} size="xs" />
                   {p.display_name}
                   <span className="font-mono text-xs text-muted">{p.pilot_number ? formatPilotNumber(p.pilot_number) : ''}</span>
@@ -72,6 +72,41 @@ function InstructorPicker({ value, onChange }: { value: TrainingPerson | null; o
           )}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+function ExternalAdder({ taken, onAdd }: { taken: Set<string>; onAdd: (name: string) => void }) {
+  const [name, setName] = useState('');
+  const clean = name.trim();
+  const duplicate = clean.length > 0 && taken.has(clean.toLowerCase());
+  const add = () => {
+    if (clean.length < 2 || duplicate) return;
+    onAdd(clean);
+    setName('');
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-2">
+        <Input
+          id="trn-external"
+          maxLength={80}
+          placeholder="Nombre del instructor externo"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+        <Button type="button" variant="secondary" onClick={add} disabled={clean.length < 2 || duplicate}>
+          <Plus className="size-4" aria-hidden />
+          Agregar
+        </Button>
+      </div>
+      {duplicate ? <p className="text-xs text-danger-ink">Ya está en la lista.</p> : null}
     </div>
   );
 }
@@ -101,8 +136,7 @@ export function TrainingEditorPage() {
   const [end, setEnd] = useState('');
   const [capacity, setCapacity] = useState('');
   const [mode, setMode] = useState<InstructorMode>('lam');
-  const [instructor, setInstructor] = useState<TrainingPerson | null>(null);
-  const [externalName, setExternalName] = useState('');
+  const [instructors, setInstructors] = useState<InstructorDraft[]>([]);
   const [discordUrl, setDiscordUrl] = useState('');
   const [discordChannel, setDiscordChannel] = useState('');
   const [materials, setMaterials] = useState('');
@@ -121,13 +155,11 @@ export function TrainingEditorPage() {
     setStart(isoToZonedInput(t.starts_at, inputZone));
     setEnd(isoToZonedInput(t.ends_at, inputZone));
     setCapacity(t.capacity ? String(t.capacity) : '');
-    if (t.instructor_id && t.instructor) {
-      setMode('lam');
-      setInstructor(t.instructor);
-    } else {
-      setMode('external');
-      setExternalName(t.instructor_name ?? '');
-    }
+    setInstructors(
+      t.instructors.map((i): InstructorDraft =>
+        i.user_id ? { key: nextKey(), kind: 'lam', person: i } : { key: nextKey(), kind: 'external', name: i.display_name ?? '' },
+      ),
+    );
     setDiscordUrl(t.discord_url ?? '');
     setDiscordChannel(t.discord_channel ?? '');
     setMaterials(t.materials_url ?? '');
@@ -161,7 +193,15 @@ export function TrainingEditorPage() {
         : startsIso && Date.parse(endsIso) - Date.parse(startsIso) > 24 * 3_600_000
           ? 'Dura como máximo 24 horas'
           : undefined,
-    instructor: mode === 'lam' ? (instructor ? undefined : 'Elige al instructor') : externalName.trim().length < 2 ? 'Escribe el nombre del instructor' : undefined,
+    instructor:
+      instructors.length === 0
+        ? 'Agrega al menos un instructor'
+        : instructors.some((i) => i.kind === 'external' && i.name.trim().length < 2)
+          ? 'Escribe el nombre de cada instructor externo'
+          : new Set(instructors.filter((i) => i.kind === 'external').map((i) => (i.kind === 'external' ? i.name.trim().toLowerCase() : ''))).size <
+              instructors.filter((i) => i.kind === 'external').length
+            ? 'Hay un instructor externo repetido'
+            : undefined,
     capacity: capacity && !(Number(capacity) >= 1 && Number(capacity) <= 500) ? 'De 1 a 500' : undefined,
     discord: discordUrl.trim() && !isDiscordUrl(discordUrl) ? 'Pega el enlace de invitación (https://discord.gg/…) o del canal (https://discord.com/channels/…)' : undefined,
     materials: materials.trim() && !/^https:\/\/\S+$/.test(materials.trim()) ? 'Un enlace https://' : undefined,
@@ -185,8 +225,7 @@ export function TrainingEditorPage() {
           starts_at: startsIso,
           ends_at: endsIso,
           capacity: capacity ? Number(capacity) : null,
-          instructor_id: mode === 'lam' ? (instructor?.user_id ?? null) : null,
-          instructor_name: mode === 'external' ? externalName.trim() : null,
+          instructors: instructors.map((i) => (i.kind === 'lam' ? { user_id: i.person.user_id! } : { name: i.name.trim() })),
           discord_url: discordUrl.trim() || null,
           discord_channel: discordChannel.trim() || null,
           materials_url: materials.trim() || null,
@@ -207,7 +246,7 @@ export function TrainingEditorPage() {
 
   if (editing && existing.isPending) return <Skeleton className="h-96" />;
   if (editing && existing.isError) return <Alert tone="danger">{describeError(existing.error)}</Alert>;
-  if (editing && t && !t.can_manage) return <Alert tone="danger">Solo quien programó el entrenamiento o su instructor lo modifican.</Alert>;
+  if (editing && t && !t.can_manage) return <Alert tone="danger">Solo quien programó el entrenamiento o sus instructores lo modifican.</Alert>;
   if (!editing && list.data && !list.data.can_create) {
     return <Alert tone="danger">Solo los administradores y jefes de operaciones de una aerolínea programan entrenamientos.</Alert>;
   }
@@ -220,7 +259,7 @@ export function TrainingEditorPage() {
       </Link>
       <PageHeader
         title={editing ? `Editar ${t?.folio ?? ''}` : 'Programar entrenamiento'}
-        description="Cualquier piloto de cualquier aerolínea podrá solicitar su lugar; tú (o el instructor) confirmas cada participación."
+        description="Cualquier piloto de cualquier aerolínea podrá solicitar su lugar; tú (o los instructores de LAM) confirman cada participación."
       />
 
       <Panel title="Tema">
@@ -308,32 +347,90 @@ export function TrainingEditorPage() {
         </div>
       </Panel>
 
-      <Panel title="Instructor" description="Un piloto de LAM (también podrá confirmar inscripciones y pasar lista) o un instructor externo.">
-        <div className="space-y-3">
-          <div className="inline-flex rounded-md border border-line p-0.5" role="group" aria-label="Tipo de instructor">
-            {(['lam', 'external'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={mode === m ? 'h-8 rounded bg-accent px-3 text-sm text-accent-ink' : 'h-8 rounded px-3 text-sm text-muted hover:text-ink'}
+      <Panel
+        title="Instructores"
+        description="De 1 a 6. Cada piloto de LAM que agregues también confirma inscripciones, pasa lista y edita el entrenamiento; los externos solo se muestran con su nombre."
+      >
+        <div className="space-y-4">
+          {instructors.length > 0 ? (
+            <ul className="max-w-xl space-y-2" aria-label="Instructores del entrenamiento">
+              {instructors.map((i) => (
+                <li key={i.key} className="flex items-center gap-2 rounded-md border border-line px-3 py-2">
+                  {i.kind === 'lam' ? (
+                    <>
+                      <Avatar name={i.person.display_name} url={i.person.avatar_url} size="xs" />
+                      <span className="text-sm">
+                        {i.person.display_name}
+                        {i.person.pilot_number ? <span className="ml-1.5 font-mono text-xs text-muted">{formatPilotNumber(i.person.pilot_number)}</span> : null}
+                      </span>
+                      <Badge tone="info" className="ml-1">
+                        LAM
+                      </Badge>
+                    </>
+                  ) : (
+                    <>
+                      <Avatar name={i.name} url={null} size="xs" />
+                      <Input
+                        aria-label="Nombre del instructor externo"
+                        className="h-8"
+                        maxLength={80}
+                        value={i.name}
+                        onChange={(e) => setInstructors((list) => list.map((x) => (x.key === i.key ? { ...x, name: e.target.value } : x)))}
+                      />
+                      <Badge tone="neutral">Externo</Badge>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="ml-auto rounded p-1 text-muted hover:text-ink"
+                    onClick={() => setInstructors((list) => list.filter((x) => x.key !== i.key))}
+                    aria-label={`Quitar a ${i.kind === 'lam' ? i.person.display_name : i.name || 'este instructor'}`}
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {instructors.length < MAX_INSTRUCTORS ? (
+            <div className="max-w-xl space-y-3">
+              <div className="inline-flex rounded-md border border-line p-0.5" role="group" aria-label="Tipo de instructor que agregas">
+                {(['lam', 'external'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={mode === m}
+                    onClick={() => setMode(m)}
+                    className={mode === m ? 'h-8 rounded bg-accent px-3 text-sm text-accent-ink' : 'h-8 rounded px-3 text-sm text-muted hover:text-ink'}
+                  >
+                    {m === 'lam' ? 'Piloto de LAM' : 'Externo'}
+                  </button>
+                ))}
+              </div>
+              <Field
+                id={mode === 'lam' ? 'trn-instructor' : 'trn-external'}
+                label={instructors.length === 0 ? 'Agregar instructor' : 'Agregar otro instructor'}
+                error={show(errors.instructor)}
               >
-                {m === 'lam' ? 'Piloto de LAM' : 'Externo'}
-              </button>
-            ))}
-          </div>
-          <div className="max-w-md">
-            {mode === 'lam' ? (
-              <Field id="trn-instructor" label="Instructor" error={show(errors.instructor)}>
-                <InstructorPicker value={instructor} onChange={setInstructor} />
+                {mode === 'lam' ? (
+                  <InstructorSearch
+                    exclude={new Set(instructors.flatMap((i) => (i.kind === 'lam' && i.person.user_id ? [i.person.user_id] : [])))}
+                    onPick={(p) => setInstructors((list) => [...list, { key: nextKey(), kind: 'lam', person: p }])}
+                  />
+                ) : (
+                  <ExternalAdder
+                    taken={new Set(instructors.flatMap((i) => (i.kind === 'external' ? [i.name.trim().toLowerCase()] : [])))}
+                    onAdd={(name) => setInstructors((list) => [...list, { key: nextKey(), kind: 'external', name }])}
+                  />
+                )}
               </Field>
-            ) : (
-              <Field id="trn-external" label="Nombre del instructor" error={show(errors.instructor)}>
-                <Input id="trn-external" maxLength={80} value={externalName} onChange={(e) => setExternalName(e.target.value)} />
-              </Field>
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm text-muted">Llegaste al máximo de 6 instructores.</p>
+              {show(errors.instructor) ? <p className="text-sm text-danger-ink">{errors.instructor}</p> : null}
+            </>
+          )}
         </div>
       </Panel>
 

@@ -279,8 +279,8 @@ export const HELP_CHAPTERS: HelpChapter[] = [
       ['Inscribirte', 'Cualquier piloto con membresía activa en cualquier aerolínea abre el entrenamiento y pulsa «Solicitar participación», con una nota opcional. Su estado se ve en la tarjeta y en el detalle: «Pendiente de confirmación», «Participación confirmada» o «No aprobada», con el comentario de quien organiza. Puedes retirarte mientras no empiece.'],
       ['Agrégalo a tu calendario', '«Agregar a mi calendario (.ics)» descarga el archivo para Outlook, Apple Calendar o cualquier calendario (con aviso 30 minutos antes); «Google Calendar» lo agrega directo. Ambos llevan el enlace de Discord y la página del entrenamiento.'],
       ['El día del entrenamiento', 'Entra al canal de Discord con el botón morado del detalle. Si hay material, también está ahí.'],
-      ['Reconocimientos', 'Al terminar, el instructor marca «Completó» o «No asistió». Completar aparece en «Reconocimientos e insignias» de tu perfil de piloto.'],
-      ['Programar (staff)', 'Administradores y jefes de operaciones de cualquier aerolínea (y el superadministrador) usan «Programar entrenamiento»: tema, categoría, nivel, descripción, aeronave, organizadora, fecha y hora (capturadas en Zulu o en tu hora local, se guardan en UTC), cupo, instructor (piloto de LAM o externo), enlace y canal de Discord y material. Quien programa y el instructor de LAM confirman inscripciones, pasan lista, editan o cancelan con motivo.'],
+      ['Reconocimientos', 'Al terminar, un instructor marca «Completó» o «No asistió». Completar aparece en «Reconocimientos e insignias» de tu perfil de piloto.'],
+      ['Programar (staff)', 'Administradores y jefes de operaciones de cualquier aerolínea (y el superadministrador) usan «Programar entrenamiento»: tema, categoría, nivel, descripción, aeronave, organizadora, fecha y hora (capturadas en Zulu o en tu hora local, se guardan en UTC), cupo, instructores (de 1 a 6, pilotos de LAM o externos, mezclados), enlace y canal de Discord y material. Quien programa y cada instructor de LAM confirman inscripciones, pasan lista, editan (también suman o quitan instructores) o cancelan con motivo. Un instructor no se inscribe como participante, y a quien ya está inscrito no se le nombra instructor.'],
     ],
     note: 'Cada entrenamiento tiene folio TRN-AAAA-NNNN. Con cupo lleno ya no se confirma a nadie más, pero puedes dejar tu solicitud por si alguien se retira.',
     shot: {
@@ -494,6 +494,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-29', 'Training: un entrenamiento puede tener de 1 a 6 instructores, pilotos de LAM y externos mezclados. Cada instructor de LAM confirma inscripciones, pasa lista y edita o cancela el entrenamiento; la tarjeta, el detalle, el calendario y el perfil muestran a todos.'],
   ['2026-11-29', 'Tours: la ventana para reservar un leg muestra toda la flota (con buscador y el motivo de las que no sirven) y deja agregar el avión que falte. Un tour con todos los tipos marcados acepta cualquier tipo, también los que se den de alta después; el AIFA-TOUR ya acepta el A321.'],
   ['2026-11-23', 'PIREP rechazado: el piloto puede solicitar su reactivación con un comentario, y el administrador de la aerolínea o el superadministrador lo reactivan (a revisión o aprobado) o declinan la solicitud.'],
   ['2026-11-23', 'El jefe de operaciones también puede anular o restaurar faltas de los PIREP de su aerolínea ya calificados, aunque se hayan aprobado en automático.'],

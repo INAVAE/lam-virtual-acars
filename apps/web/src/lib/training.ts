@@ -159,7 +159,7 @@ export interface CalendarTraining {
   status: 'scheduled' | 'cancelled';
   discord_url: string | null;
   discord_channel: string | null;
-  instructor: { display_name: string | null } | null;
+  instructors: { display_name: string | null }[];
 }
 
 function icsDate(iso: string): string {
@@ -191,10 +191,17 @@ function fold(line: string): string {
   return out.join('\r\n ');
 }
 
+/** «Instructor: Ana» o «Instructores: Ana, Luis» (vacío si no hay nombres). */
+export function instructorLine(list: { display_name: string | null }[]): string {
+  const names = list.map((i) => i.display_name?.trim()).filter(Boolean);
+  if (names.length === 0) return '';
+  return `${names.length === 1 ? 'Instructor' : 'Instructores'}: ${names.join(', ')}`;
+}
+
 function calendarDetails(t: CalendarTraining, pageUrl: string): string {
   return [
     t.description ?? '',
-    t.instructor?.display_name ? `Instructor: ${t.instructor.display_name}` : '',
+    instructorLine(t.instructors),
     t.discord_url ? `Discord${t.discord_channel ? ` (${t.discord_channel})` : ''}: ${t.discord_url}` : '',
     `LAM Virtual ACARS: ${pageUrl}`,
   ]

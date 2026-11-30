@@ -83,10 +83,14 @@ function TrainingCard({ training, now }: { training: TrainingSummary; now: numbe
         <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
           <DualTimeText value={training.starts_at} withDate inline />
           <span className="text-muted">{formatMinutes(minutes)}</span>
-          {training.instructor?.display_name ? (
+          {training.instructors.length > 0 ? (
             <span className="inline-flex items-center gap-1.5">
-              <Avatar name={training.instructor.display_name} url={training.instructor.avatar_url} size="xs" />
-              {training.instructor.display_name}
+              <span className="flex -space-x-1.5">
+                {training.instructors.slice(0, 3).map((i, n) => (
+                  <Avatar key={i.user_id ?? `ext-${n}`} name={i.display_name} url={i.avatar_url} size="xs" />
+                ))}
+              </span>
+              {training.instructors.map((i) => i.display_name).join(', ')}
             </span>
           ) : null}
           <span className="inline-flex items-center gap-1 text-muted">

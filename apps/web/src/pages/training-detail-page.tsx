@@ -53,7 +53,7 @@ function MyRegistration({ training, now }: { training: TrainingDetail; now: numb
   const { user } = useAuth();
   const reg = training.my_registration;
   const phase = trainingPhase(training, now);
-  const isInstructor = training.instructor_id !== null && training.instructor_id === user?.id;
+  const isInstructor = user?.id != null && training.instructors.some((i) => i.user_id === user.id);
 
   if (reg && reg.status !== 'withdrawn') {
     const s = registrationStatus[reg.status];
@@ -105,7 +105,7 @@ function MyRegistration({ training, now }: { training: TrainingDetail; now: numb
       >
         {full ? <Alert>El cupo está lleno; puedes solicitar lugar por si alguien se retira.</Alert> : null}
         <label htmlFor="trn-notes" className="block text-sm font-medium">
-          Nota para el instructor (opcional)
+          {training.instructors.length > 1 ? 'Nota para los instructores (opcional)' : 'Nota para el instructor (opcional)'}
         </label>
         <Textarea id="trn-notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Tu experiencia con el tema o la aeronave" />
         <Button type="submit" loading={register.isPending}>
@@ -293,19 +293,25 @@ export function TrainingDetailPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-muted">Instructor</dt>
-                <dd className="flex items-center gap-2">
-                  <Avatar name={t.instructor?.display_name} url={t.instructor?.avatar_url} size="sm" />
-                  {t.instructor?.pilot_number ? (
-                    <Link to={`/pilots/${t.instructor.pilot_number}`} className="underline-offset-4 hover:underline">
-                      {t.instructor.display_name}
-                    </Link>
-                  ) : (
-                    <span>
-                      {t.instructor?.display_name}
-                      <span className="block text-xs text-muted">Instructor externo</span>
-                    </span>
-                  )}
+                <dt className="text-sm text-muted">{t.instructors.length === 1 ? 'Instructor' : 'Instructores'}</dt>
+                <dd>
+                  <ul className="space-y-1.5">
+                    {t.instructors.map((i, n) => (
+                      <li key={i.user_id ?? `ext-${n}`} className="flex items-center gap-2">
+                        <Avatar name={i.display_name} url={i.avatar_url} size="sm" />
+                        {i.pilot_number ? (
+                          <Link to={`/pilots/${i.pilot_number}`} className="underline-offset-4 hover:underline">
+                            {i.display_name}
+                          </Link>
+                        ) : (
+                          <span>
+                            {i.display_name}
+                            <span className="block text-xs text-muted">Instructor externo</span>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </dd>
               </div>
               <div>
