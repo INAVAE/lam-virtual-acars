@@ -70,8 +70,29 @@ public partial class MainWindow : Window
 
     private void Unlink_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("Este equipo dejará de enviar vuelos. Revócalo también en la web (Settings → Dispositivos ACARS). ¿Continuar?",
-                "LAM ACARS", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (_controller.InFlight)
+        {
+            // Sin el vínculo, el resto del vuelo no llegaría a LAM.
+            MessageBox.Show("Hay un vuelo en curso. Termínalo o abandónalo antes de olvidar este equipo: sin el vínculo, el resto del vuelo no llegaría a LAM.",
+                "Olvidar este equipo", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var pending = _controller.Pending > 0
+            ? $"\n• Hay {_controller.Pending} dato(s) sin enviar: se quedan guardados en esta PC y se envían cuando vuelvas a vincular el equipo con tu cuenta."
+            : string.Empty;
+        var message =
+            "¿Seguro que quieres olvidar este equipo?\n\n" +
+            "Qué pasará:\n" +
+            "• Esta PC borra el permiso de tu cuenta para enviar vuelos a LAM.\n" +
+            "• Ya no verás tus reservas ni podrás iniciar vuelos con este conector.\n" +
+            "• Tus vuelos, PIREP y reservas en la web no se borran." +
+            pending + "\n\n" +
+            "Para recuperar el acceso:\n" +
+            "1. Pulsa «Vincular este equipo»: aparece un código.\n" +
+            "2. En la web, entra a Settings → Dispositivos ACARS y escribe el código en «Vincular equipo» (vence en 10 minutos).\n" +
+            "3. El conector se vuelve a conectar solo con tu cuenta.\n\n" +
+            "Si ya no usarás esta PC, revócala también en Settings → Dispositivos ACARS.";
+        if (MessageBox.Show(message, "Olvidar este equipo", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
             _controller.Unlink();
     }
 
