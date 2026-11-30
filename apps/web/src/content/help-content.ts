@@ -503,6 +503,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-30', 'PIREP: la lista es más compacta (folio y fecha juntos, callsign y etiqueta del tour en una línea) y se desplaza dentro de su recuadro con el encabezado fijo, así la barra horizontal queda a la vista sin bajar hasta el final.'],
   ['2026-11-30', 'Correos de entrenamientos: inscripción pendiente, confirmada o no aprobada, cambio de horario y cancelación, con fecha y hora, instructores, canal de Discord con botón para entrar e invitación .ics para tu calendario.'],
   ['2026-11-30', 'Avisos por correo: tu PIREP al terminar cada vuelo y su revisión, tus solicitudes e inscripciones a aerolíneas, tours y eventos (pendientes, aprobadas o rechazadas) y las respuestas del staff. Se eligen en Settings → Avisos por correo.'],
   ['2026-11-30', 'Buzón en la barra superior: pendientes por atender según tu rol (PIREP por revisar, solicitudes de ingreso, de cuenta y de aeronave, tours y eventos por aprobar, inscripciones y reportes nuevos) y avisos de lo que otros resolvieron sobre lo tuyo en los últimos 30 días, con contador de no leídos.'],

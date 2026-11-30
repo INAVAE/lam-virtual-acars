@@ -5,10 +5,30 @@ import { cn } from '@/lib/cn';
  * Tabla con desplazamiento horizontal propio para no romper el ancho de página.
  * `relative` hace que los textos sr-only (posición absoluta) queden dentro del
  * desplazamiento; sin él ensanchaban la página en el celular.
+ * Con `maxHeight` la tabla también se desplaza en vertical dentro de su caja,
+ * con el encabezado fijo: la barra horizontal queda a la vista sin bajar hasta
+ * el final de la lista.
  */
-export function Table({ children, minWidth = '48rem', className }: { children: ReactNode; minWidth?: string; className?: string }) {
+export function Table({
+  children,
+  minWidth = '48rem',
+  maxHeight,
+  className,
+}: {
+  children: ReactNode;
+  minWidth?: string;
+  maxHeight?: string;
+  className?: string;
+}) {
   return (
-    <div className={cn('relative overflow-x-auto rounded-lg border border-line bg-surface', className)}>
+    <div
+      className={cn(
+        'relative overflow-x-auto rounded-lg border border-line bg-surface',
+        maxHeight && 'overflow-y-auto overscroll-contain [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-surface-2',
+        className,
+      )}
+      style={maxHeight ? { maxHeight } : undefined}
+    >
       <table className="w-full border-collapse text-left text-sm" style={{ minWidth }}>
         {children}
       </table>

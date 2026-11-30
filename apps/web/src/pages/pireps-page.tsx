@@ -67,13 +67,12 @@ function filterPireps(pireps: PirepListItem[], query: string): PirepListItem[] {
 function PirepTable({ pireps, showPilot, empty }: { pireps: PirepListItem[]; showPilot: boolean; empty: string }) {
   const programs = usePirepPrograms(pireps.map((p) => p.id)).data ?? {};
   const navigate = useNavigate();
-  const columns = showPilot ? 10 : 9;
+  const columns = showPilot ? 9 : 8;
   return (
-    <Table minWidth="60rem">
+    <Table minWidth={showPilot ? '58rem' : '52rem'} maxHeight="max(24rem, calc(100dvh - 13rem))">
       <thead>
         <tr>
-          <Th>Folio</Th>
-          <Th>Fecha</Th>
+          <Th>PIREP</Th>
           <Th>Callsign</Th>
           {showPilot ? <Th>Piloto</Th> : null}
           <Th>Ruta</Th>
@@ -99,21 +98,23 @@ function PirepTable({ pireps, showPilot, empty }: { pireps: PirepListItem[]; sho
                   void navigate(`/pireps/${p.id}`);
                 }}
               >
-                <Td className="whitespace-nowrap font-mono text-sm">
-                  <Link to={`/pireps/${p.id}`} className="underline-offset-2 hover:underline">
+                <Td className="whitespace-nowrap">
+                  <Link to={`/pireps/${p.id}`} className="font-mono text-sm underline-offset-2 hover:underline">
                     {p.folio}
                   </Link>
+                  <p className="text-xs text-muted">{formatLocalDateTime(p.block_on_at ?? p.created_at)}</p>
                 </Td>
-                <Td className="whitespace-nowrap">{formatLocalDateTime(p.block_on_at ?? p.created_at)}</Td>
-                <Td>
+                <Td className="whitespace-nowrap">
                   <Link to={`/pireps/${p.id}`} className="font-mono font-medium underline-offset-2 hover:underline">
                     {p.callsign}
                   </Link>
-                  <p className="text-xs text-muted">{p.airline?.name}</p>
-                  {programs[p.id] ? <ProgramTag program={programs[p.id]} compact className="mt-1" /> : null}
+                  <p className="max-w-48 truncate text-xs text-muted" title={p.airline?.name}>
+                    {p.airline?.name}
+                  </p>
+                  {programs[p.id] ? <ProgramTag program={programs[p.id]} compact className="mt-1 flex-nowrap whitespace-nowrap" /> : null}
                 </Td>
                 {showPilot ? (
-                  <Td>
+                  <Td className="whitespace-nowrap">
                     <p>{p.pilot?.display_name}</p>
                     <p className="font-mono text-xs text-muted">{p.pilot ? formatPilotNumber(p.pilot.pilot_number) : ''}</p>
                   </Td>
@@ -126,10 +127,10 @@ function PirepTable({ pireps, showPilot, empty }: { pireps: PirepListItem[]; sho
                     </span>
                   ) : null}
                 </Td>
-                <Td className="font-mono">
+                <Td className="whitespace-nowrap font-mono">
                   {p.aircraft_registration} <span className="text-muted">{p.type?.icao_code}</span>
                 </Td>
-                <Td className="text-right font-mono tabular-nums">{formatMinutes(p.block_minutes)}</Td>
+                <Td className="whitespace-nowrap text-right font-mono tabular-nums">{formatMinutes(p.block_minutes)}</Td>
                 <Td className="whitespace-nowrap text-right">
                   <span className="font-mono tabular-nums">{formatVs(p.landing_vs_fpm)}</span>
                   {rating ? <p className="text-xs text-muted">{rating.label}</p> : null}
