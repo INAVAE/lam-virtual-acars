@@ -288,6 +288,12 @@ export type Database = {
           },
         ]
       }
+      email_preferences: {
+        Row: { pireps: boolean; requests: boolean; staff_replies: boolean; updated_at: string; user_id: string }
+        Insert: { pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id: string }
+        Update: { pireps?: boolean; requests?: boolean; staff_replies?: boolean; updated_at?: string; user_id?: string }
+        Relationships: []
+      }
       inbox_state: {
         Row: { seen_at: string; updated_at: string; user_id: string }
         Insert: { seen_at?: string; updated_at?: string; user_id: string }
@@ -2721,6 +2727,12 @@ export type Database = {
       count_pending_aircraft_requests: { Args: never; Returns: number }
       get_inbox: { Args: never; Returns: Json }
       mark_inbox_seen: { Args: { p_at?: string }; Returns: string }
+      get_email_preferences: { Args: never; Returns: Json }
+      set_email_preferences: { Args: { p_pireps: boolean; p_requests: boolean; p_staff_replies: boolean }; Returns: Json }
+      get_email_status: { Args: never; Returns: Json }
+      send_test_email: { Args: never; Returns: undefined }
+      claim_email_batch: { Args: { p_limit?: number }; Returns: Json }
+      finish_email: { Args: { p_error?: string; p_id: number; p_ok: boolean; p_transient?: boolean }; Returns: undefined }
       request_aircraft: { Args: { p_airline_id: string; p_request: Json }; Returns: string }
       cancel_aircraft_request: { Args: { p_request_id: string }; Returns: undefined }
       resolve_aircraft_request: {

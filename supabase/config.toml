@@ -56,3 +56,7 @@ verify_jwt = false
 
 [functions.account-requests]
 verify_jwt = true
+
+[functions.send-emails]
+# La llama pg_cron cada minuto; no recibe datos, solo procesa la cola de avisos.
+verify_jwt = false

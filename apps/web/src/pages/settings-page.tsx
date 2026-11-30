@@ -11,6 +11,7 @@ import { Input, Select } from '@/components/ui/input';
 import { PilotBadgesPanel } from '@/components/tour-badge';
 import { Panel } from '@/components/ui/panel';
 import { AcarsDevicesPanel } from '@/components/acars-devices-panel';
+import { EmailNotificationsPanel } from '@/components/email-notifications-panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAirlines, useMyMemberships, useProfile, useUpdateProfile, type Profile } from '@/hooks/use-lam-data';
 import { describeError } from '@/lib/errors';
@@ -185,7 +186,7 @@ export function SettingsPage() {
       <header>
         <h1 className="font-display text-3xl font-semibold">Settings</h1>
         <p className="mt-1 text-muted">
-          SimBrief, tu aerolínea principal, la hora y el conector. Tus datos personales, tu foto y tu contraseña están en{' '}
+          SimBrief, tu aerolínea principal, la hora, los avisos por correo y el conector. Tus datos personales, tu foto y tu contraseña están en{' '}
           <Link to="/account" className="font-medium text-ink underline underline-offset-4">
             Mi cuenta
           </Link>
@@ -205,6 +206,12 @@ export function SettingsPage() {
           <PilotBadgesPanel title="Insignias de tours" />
           <Panel title="Hora" description="La operación usa UTC (Zulu). Elige tu zona para ver también la hora local en todo el sitio, incluidas las gráficas.">
             <TimeSettings profile={profile.data} />
+          </Panel>
+          <Panel
+            title="Avisos por correo"
+            description="Elige qué te avisamos por correo. Lo mismo aparece siempre en el buzón de la barra superior."
+          >
+            <EmailNotificationsPanel />
           </Panel>
         </>
       )}

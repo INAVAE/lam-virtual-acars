@@ -1236,6 +1236,10 @@ async function handleSupabase(route) {
       ],
     },
     mark_inbox_seen: new Date().toISOString(),
+    get_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: false },
+    set_email_preferences: { email: 'piloto@ejemplo.com', pireps: true, requests: true, staff_replies: true },
+    get_email_status: { sent_7d: 42, pending: 0, failed_7d: 1, oldest_pending_at: null, last_sent_at: minsAgo(12), last_error: null },
+    send_test_email: null,
     get_aircraft_requests: {
       can_resolve: true,
       can_request: true,
@@ -1450,6 +1454,14 @@ await shoot('82-inbox', '', {
   action: async (page) => {
     await page.getByRole('button', { name: /^Buzón: 6 pendientes por atender y 2 avisos sin leer/ }).click();
     await page.getByRole('dialog', { name: 'Buzón' }).getByText('Joyas de México').waitFor();
+  },
+});
+await shoot('83-settings-email', 'settings', {
+  waitFor: 'Avisos por correo',
+  action: async (page) => {
+    const panel = page.getByText('Mis solicitudes e inscripciones');
+    await panel.scrollIntoViewIfNeeded();
+    await page.getByText('Mandarme un correo de prueba').waitFor();
   },
 });
 await shoot('81-aircraft-type-picker', 'fleet', {

@@ -103,6 +103,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
       ['Usuario de SimBrief', 'En Settings → Perfil de piloto escribe tu usuario de SimBrief (el de navigraph.com/simbrief). Sin él no se puede importar el plan de vuelo.'],
       ['Aerolínea principal', 'Es la que se selecciona sola al entrar. Útil si vuelas en varias.'],
       ['Zona horaria', 'La operación usa UTC (Zulu). En Settings → Hora eliges tu zona y toda hora Zulu muestra también la local. Un clic en el reloj de arriba cambia cuál va primero.'],
+      ['Avisos por correo', 'Te llega un correo con tu PIREP al terminar cada vuelo (calificación, tiempos, combustible, aterrizaje y observaciones) y otro cuando el staff lo acepta o rechaza; cuando pides entrar a una aerolínea o te inscribes a un tour o evento (pendiente, aprobado o rechazado) y si se cancela el evento; y cuando el staff comenta tu PIREP, responde tu reporte de incidencia o resuelve tu solicitud de aeronave. En Settings → Avisos por correo apagas cualquiera de los tres grupos. Las horas van en UTC y en tu zona horaria. El superadministrador ve ahí también cómo va el envío y puede mandarse un correo de prueba.'],
       ['Contraseña y sesiones', 'Mi cuenta → «Contraseña y sesiones». Cambia tu contraseña cuando quieras; «Cerrar otras sesiones» saca tu cuenta de cualquier otro equipo.'],
       ['Tema claro u oscuro', 'El botón del sol o la luna en la barra superior. Se recuerda en ese navegador.'],
     ],
@@ -501,6 +502,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-11-30', 'Avisos por correo: tu PIREP al terminar cada vuelo y su revisión, tus solicitudes e inscripciones a aerolíneas, tours y eventos (pendientes, aprobadas o rechazadas) y las respuestas del staff. Se eligen en Settings → Avisos por correo.'],
   ['2026-11-30', 'Buzón en la barra superior: pendientes por atender según tu rol (PIREP por revisar, solicitudes de ingreso, de cuenta y de aeronave, tours y eventos por aprobar, inscripciones y reportes nuevos) y avisos de lo que otros resolvieron sobre lo tuyo en los últimos 30 días, con contador de no leídos.'],
   ['2026-11-29', 'Conector 0.1.48: «Olvidar equipo» pide confirmación y explica qué pasará (no se borran tus vuelos ni PIREP) y cómo recuperar el acceso; con un vuelo en curso no se permite.'],
   ['2026-11-29', 'Conector 0.1.46: la APU del A380 de iniBuilds se detecta por su panel (MASTER SW y luz AVAIL): el PIREP registra cuándo se arranca y cuándo se apaga.'],

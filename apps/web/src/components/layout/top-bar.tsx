@@ -223,7 +223,7 @@ function UserMenu() {
             ) : null}
             <MenuItem to="/account" icon={UserRound} label="Mi cuenta" hint="Datos personales y foto" onClick={close} />
             <MenuItem to="/account?tab=security" icon={KeyRound} label="Contraseña y sesiones" hint="Cambia tu contraseña o cierra otras sesiones" onClick={close} />
-            <MenuItem to="/settings" icon={Settings} label="Settings" hint="SimBrief, hora local y conector LAM ACARS" onClick={close} />
+            <MenuItem to="/settings" icon={Settings} label="Settings" hint="SimBrief, hora local, avisos por correo y conector" onClick={close} />
           </div>
           <div className="mt-1 border-t border-line pt-1">
             <button
