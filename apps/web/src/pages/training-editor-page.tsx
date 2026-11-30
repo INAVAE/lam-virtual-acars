@@ -1,5 +1,5 @@
-import { ArrowLeft, Plus, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ArrowLeft, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/avatar';
@@ -14,8 +14,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useAircraftTypes } from '@/hooks/use-fleet';
 import { useAirlines, useMyMemberships } from '@/hooks/use-lam-data';
-import { useInstructorSearch, useSaveTraining, useTraining, useTrainings, type TrainingPerson } from '@/hooks/use-trainings';
+import { useInstructorCandidates, useSaveTraining, useTraining, useTrainings, type TrainingPerson } from '@/hooks/use-trainings';
 import { useAirlineScope } from '@/lib/airline-scope';
+import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { formatPilotNumber } from '@/lib/format';
 import { formatMinutes } from '@/lib/pirep';
@@ -38,39 +39,142 @@ const MAX_INSTRUCTORS = 6;
 let draftKey = 0;
 const nextKey = () => `i${++draftKey}`;
 
-function InstructorSearch({ exclude, onPick }: { exclude: Set<string>; onPick: (p: TrainingPerson) => void }) {
+/** Sin acentos ni mayúsculas, para buscar «jose» y encontrar «José». */
+function fold(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function InstructorPicker({ exclude, onPick }: { exclude: Set<string>; onPick: (p: TrainingPerson) => void }) {
+  const candidates = useInstructorCandidates();
   const [query, setQuery] = useState('');
-  const results = useInstructorSearch(query, true);
-  const found = (results.data ?? []).filter((p) => p.user_id && !exclude.has(p.user_id));
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  const options = useMemo(() => {
+    const q = fold(query.trim());
+    return (candidates.data ?? []).filter((p) => {
+      if (!q) return true;
+      const number = p.pilot_number ? formatPilotNumber(p.pilot_number) : '';
+      return fold(`${p.display_name ?? ''} ${number} ${p.pilot_number ?? ''} ${p.airlines ?? ''}`).includes(q);
+    });
+  }, [candidates.data, query]);
+  const selectable = (p: TrainingPerson) => Boolean(p.user_id) && !exclude.has(p.user_id!);
+
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  function pick(p: TrainingPerson) {
+    if (!selectable(p)) return;
+    onPick(p);
+    setQuery('');
+    setActive(0);
+  }
+
+  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return setOpen(true);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => Math.min(Math.max(i + step, 0), Math.max(options.length - 1, 0)));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (open && options[active]) pick(options[active]);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  }
+
   return (
-    <div className="space-y-1.5">
+    <div className="relative">
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-        <Input id="trn-instructor" className="pl-8" placeholder="Nombre o número LAM" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+        <Input
+          id="trn-instructor"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="trn-instructor-list"
+          aria-autocomplete="list"
+          aria-activedescendant={open && options[active] ? `trn-instructor-opt-${active}` : undefined}
+          className="pl-8 pr-9"
+          placeholder="Elige de la lista o escribe nombre, número LAM o aerolínea"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onKeyDown}
+          autoComplete="off"
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
+          aria-label={open ? 'Cerrar la lista de pilotos' : 'Abrir la lista de pilotos'}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setOpen((o) => !o);
+            document.getElementById('trn-instructor')?.focus();
+          }}
+        >
+          <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
+        </button>
       </div>
-      {query.trim().length >= 2 ? (
-        <ul className="max-h-48 overflow-y-auto rounded-md border border-line" aria-label="Pilotos encontrados">
-          {found.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-muted">{results.isFetching ? 'Buscando…' : 'Sin resultados'}</li>
+      {open ? (
+        <ul
+          id="trn-instructor-list"
+          ref={listRef}
+          role="listbox"
+          aria-label="Pilotos de LAM"
+          className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-line bg-surface shadow-lg"
+        >
+          {candidates.isPending ? (
+            <li className="px-3 py-2 text-sm text-muted">Cargando pilotos…</li>
+          ) : candidates.isError ? (
+            <li className="px-3 py-2 text-sm text-danger-ink">{describeError(candidates.error)}</li>
+          ) : options.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-muted">Sin resultados</li>
           ) : (
-            found.map((p) => (
-              <li key={p.user_id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-2"
-                  onClick={() => {
-                    onPick(p);
-                    setQuery('');
+            options.map((p, n) => {
+              const added = !selectable(p);
+              return (
+                <li
+                  key={p.user_id}
+                  id={`trn-instructor-opt-${n}`}
+                  data-index={n}
+                  role="option"
+                  aria-selected={n === active}
+                  aria-disabled={added || undefined}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-2 text-sm',
+                    added ? 'cursor-default opacity-50' : 'cursor-pointer',
+                    n === active && !added && 'bg-surface-2',
+                  )}
+                  onMouseEnter={() => setActive(n)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(p);
                   }}
                 >
                   <Avatar name={p.display_name} url={p.avatar_url} size="xs" />
-                  {p.display_name}
+                  <span className="truncate">{p.display_name}</span>
                   <span className="font-mono text-xs text-muted">{p.pilot_number ? formatPilotNumber(p.pilot_number) : ''}</span>
-                </button>
-              </li>
-            ))
+                  <span className="ml-auto shrink-0 text-xs text-muted">{added ? 'Agregado' : (p.airlines ?? '')}</span>
+                </li>
+              );
+            })
           )}
         </ul>
+      ) : null}
+      {candidates.data ? (
+        <p className="mt-1 text-xs text-muted">
+          {query.trim() ? `${options.length} de ${candidates.data.length} pilotos` : `${candidates.data.length} pilotos activos`}
+        </p>
       ) : null}
     </div>
   );
@@ -413,7 +517,7 @@ export function TrainingEditorPage() {
                 error={show(errors.instructor)}
               >
                 {mode === 'lam' ? (
-                  <InstructorSearch
+                  <InstructorPicker
                     exclude={new Set(instructors.flatMap((i) => (i.kind === 'lam' && i.person.user_id ? [i.person.user_id] : [])))}
                     onPick={(p) => setInstructors((list) => [...list, { key: nextKey(), kind: 'lam', person: p }])}
                   />

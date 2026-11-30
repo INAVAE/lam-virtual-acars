@@ -3,6 +3,12 @@ import type { Dictionary } from '@/lib/translator';
 
 export const EN: Dictionary = {
   strings: {
+    "Training: los instructores de LAM se eligen de una lista desplegable con todos los pilotos activos, que se filtra al escribir el nombre, el número LAM o la aerolínea.": "Training: LAM instructors are chosen from a dropdown list with every active pilot, filtered as you type the name, LAM number or airline.",
+    "Elige de la lista o escribe nombre, número LAM o aerolínea": "Pick from the list or type name, LAM number or airline",
+    "Cerrar la lista de pilotos": "Close the pilot list",
+    "Abrir la lista de pilotos": "Open the pilot list",
+    "Cargando pilotos…": "Loading pilots…",
+    "Agregado": "Added",
     "Training: un entrenamiento puede tener de 1 a 6 instructores, pilotos de LAM y externos mezclados. Cada instructor de LAM confirma inscripciones, pasa lista y edita o cancela el entrenamiento; la tarjeta, el detalle, el calendario y el perfil muestran a todos.": "Training: a training can have 1 to 6 instructors, LAM pilots and external ones mixed. Each LAM instructor confirms registrations, takes attendance and edits or cancels the training; the card, the detail, the calendar and the profile show all of them.",
     "Instructores": "Instructors",
     "Instructores del entrenamiento": "Training instructors",
@@ -325,7 +331,7 @@ export const EN: Dictionary = {
     "Administración de pilotos, flota, aeropuertos y rutas": "Pilot, fleet, airport and route management",
     "Administrador": "Administrator",
     "Administrador de aerolínea": "Airline administrator",
-    "Administradores y jefes de operaciones de cualquier aerolínea (y el superadministrador) usan «Programar entrenamiento»: tema, categoría, nivel, descripción, aeronave, organizadora, fecha y hora (capturadas en Zulu o en tu hora local, se guardan en UTC), cupo, instructores (de 1 a 6, pilotos de LAM o externos, mezclados), enlace y canal de Discord y material. Quien programa y cada instructor de LAM confirman inscripciones, pasan lista, editan (también suman o quitan instructores) o cancelan con motivo. Un instructor no se inscribe como participante, y a quien ya está inscrito no se le nombra instructor.": "Administrators and chiefs of operations of any airline (and the superadministrator) use «Schedule training»: topic, category, level, description, aircraft, organizer, date and time (entered in Zulu or your local time, stored in UTC), capacity, instructors (1 to 6, LAM pilots or external, mixed), Discord link and channel, and materials. Whoever schedules it and each LAM instructor confirm registrations, take attendance, edit (including adding or removing instructors) or cancel with a reason. An instructor cannot register as a participant, and someone already registered cannot be named instructor.",
+    "Administradores y jefes de operaciones de cualquier aerolínea (y el superadministrador) usan «Programar entrenamiento»: tema, categoría, nivel, descripción, aeronave, organizadora, fecha y hora (capturadas en Zulu o en tu hora local, se guardan en UTC), cupo, instructores (de 1 a 6, pilotos de LAM elegidos de la lista desplegable, donde también los buscas por nombre, número LAM o aerolínea, o externos por nombre), enlace y canal de Discord y material. Quien programa y cada instructor de LAM confirman inscripciones, pasan lista, editan (también suman o quitan instructores) o cancelan con motivo. Un instructor no se inscribe como participante, y a quien ya está inscrito no se le nombra instructor.": "Administrators and chiefs of operations of any airline (and the superadministrator) use «Schedule training»: topic, category, level, description, aircraft, organizer, date and time (entered in Zulu or your local time, stored in UTC), capacity, instructors (1 to 6, LAM pilots chosen from the dropdown list, where you can also search by name, LAM number or airline, or external ones by name), Discord link and channel, and materials. Whoever schedules it and each LAM instructor confirm registrations, take attendance, edit (including adding or removing instructors) or cancel with a reason. An instructor cannot register as a participant, and someone already registered cannot be named instructor.",
     "Administrar pilotos": "Manage pilots",
     "Administration → Cuentas: todas las cuentas con su último acceso y sus aerolíneas, filtro «Sin aerolínea», y revocar o restaurar el acceso.": "Administration → Accounts: every account with its last sign-in and airlines, «No airline» filter, and revoke or restore access.",
     "Administration → «Cuentas» muestra a todas las personas que pueden entrar, con su número LAM, cuándo se dieron de alta, su último acceso y sus aerolíneas (activo o solicitud pendiente). El filtro «Sin aerolínea» muestra quién ya entró pero no ha pedido ingreso o aún no se lo aprueban.": "Administration → «Accounts» shows everyone who can sign in, with their LAM number, when they joined, their last sign-in and their airlines (active or pending request). The «No airline» filter shows who already signed in but has not requested to join or is not approved yet.",
@@ -2260,6 +2266,8 @@ export const EN: Dictionary = {
     "Callsign, piloto, aeropuerto, evento, tour…": "Callsign, pilot, airport, event, tour…"
   },
   patterns: [
+    ["{0} de {1} pilotos", "{0} of {1} pilots"],
+    ["{0} pilotos activos", "{0} active pilots"],
     ["Quitar a {0}", "Remove {0}"],
     ["El instructor «{0}» aparece dos veces", "The instructor «{0}» appears twice"],
     ["{0} está inscrito como participante; rechaza su inscripción antes de nombrarlo instructor", "{0} is registered as a participant; reject their registration before naming them instructor"],

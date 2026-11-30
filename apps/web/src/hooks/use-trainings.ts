@@ -9,6 +9,11 @@ export interface TrainingPerson {
   avatar_url: string | null;
 }
 
+export interface TrainingCandidate extends TrainingPerson {
+  /** ICAO de sus aerolíneas activas, separados por coma. */
+  airlines: string | null;
+}
+
 export interface TrainingSummary {
   id: string;
   folio: string;
@@ -139,15 +144,16 @@ export function usePilotTrainings(pilotNumber: number | null) {
   });
 }
 
-export function useInstructorSearch(query: string, enabled: boolean) {
+/** Todos los pilotos activos, para la lista desplegable de instructores (se filtra en el navegador). */
+export function useInstructorCandidates(enabled = true) {
   return useQuery({
-    queryKey: [...KEY, 'instructors', query],
-    enabled: enabled && query.trim().length >= 2,
-    staleTime: 30_000,
+    queryKey: [...KEY, 'instructors'],
+    enabled,
+    staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await getSupabase().rpc('search_training_instructors', { p_query: query.trim() });
+      const { data, error } = await getSupabase().rpc('search_training_instructors', { p_query: '' });
       if (error) throw error;
-      return (data ?? []) as unknown as TrainingPerson[];
+      return (data ?? []) as unknown as TrainingCandidate[];
     },
   });
 }

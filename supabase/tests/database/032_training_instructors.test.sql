@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000fe11', 'admin@tri.test', '{"display_name":"Admin Instructores"}'),
@@ -53,6 +53,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000fe13"}';
 select ok((select (get_training((select v from ids where k = 'trn')) ->> 'can_manage')::boolean), 'El segundo instructor de LAM también administra');
 select throws_ok($$select register_training((select v from ids where k = 'trn'))$$, 'P0001', null, 'Un instructor no se inscribe');
 select lives_ok($$select search_training_instructors('Instru')$$, 'Un instructor busca pilotos para sumar instructores');
+select ok((select jsonb_array_length(search_training_instructors('')) >= 4), 'Sin texto devuelve la lista completa de pilotos activos');
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000fe14"}';
 select lives_ok($$insert into ids select 'r1', register_training((select v from ids where k = 'trn'))$$, 'Un piloto se inscribe');
