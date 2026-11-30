@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ENGINE_TYPES, MANUAL_AIRCRAFT_STATUSES, OPERATION_TYPES, WAKE_CATEGORIES, type AircraftStatus } from '@lam/shared-types';
 import { Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { AircraftTypePicker, type TypeChoice } from '@/components/aircraft-type-picker';
 import { AirportPicker } from '@/components/airport-picker';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, fieldAria } from '@/components/ui/field';
 import { Input, Select } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useAddTypeFromLibrary, useAircraftLibrary } from '@/hooks/use-aircraft-library';
 import { useSaveAircraft, useSaveAircraftType, type AircraftType, type FleetAircraft } from '@/hooks/use-fleet';
 import type { Airline } from '@/hooks/use-lam-data';
 import { aircraftSvg, defaultMapCategory, MAP_CATEGORIES, MAP_CATEGORY_LABELS, mapCategory, type MapCategory } from '@/lib/aircraft-icons';
@@ -102,12 +104,42 @@ export function AircraftDialog({
     },
   });
 
+  // Tipo elegido: del catálogo, o de la base de SimBrief (se agrega al catálogo al guardar).
+  const library = useAircraftLibrary();
+  const addFromLibrary = useAddTypeFromLibrary();
+  const startTypeId = aircraft?.aircraft_type_id ?? initial?.aircraft_type_id ?? 0;
+  const [choice, setChoice] = useState<TypeChoice | null>(() => {
+    const t = types.find((x) => x.id === startTypeId);
+    return t ? { kind: 'catalog', type: t } : null;
+  });
+
+  function chooseType(next: TypeChoice | null) {
+    setChoice(next);
+    setValue('aircraft_type_id', next?.kind === 'catalog' ? next.type.id : 0, { shouldValidate: next !== null });
+  }
+
   useEffect(() => {
-    if (newTypeId !== null && types.some((t) => t.id === newTypeId)) {
-      setValue('aircraft_type_id', newTypeId, { shouldValidate: true });
+    const created = newTypeId !== null ? types.find((t) => t.id === newTypeId) : undefined;
+    if (created) {
+      chooseType({ kind: 'catalog', type: created });
       setNewTypeId(null);
     }
-  }, [newTypeId, types, setValue]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newTypeId, types]);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (choice?.kind === 'library') {
+      try {
+        const id = await addFromLibrary.mutateAsync(choice.entry.id);
+        setValue('aircraft_type_id', id);
+      } catch (error) {
+        toast.error(describeError(error));
+        return;
+      }
+    }
+    await handleSubmit(onSubmit)();
+  }
 
   async function onSubmit(values: AircraftForm) {
     try {
@@ -147,33 +179,40 @@ export function AircraftDialog({
             <Button variant="secondary" onClick={onClose}>
               Cancelar
             </Button>
-            <Button type="submit" form="aircraft-form" loading={isSubmitting}>
+            <Button type="submit" form="aircraft-form" loading={isSubmitting || addFromLibrary.isPending}>
               {aircraft ? 'Guardar cambios' : 'Agregar aeronave'}
             </Button>
           </>
         }
       >
-        <form id="aircraft-form" onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4 sm:grid-cols-2">
+        <form id="aircraft-form" onSubmit={(e) => void submit(e)} noValidate className="grid gap-4 sm:grid-cols-2">
           {notice ? (
             <div className="sm:col-span-2">
               <Alert>{notice}</Alert>
             </div>
           ) : null}
+          <div className="sm:col-span-2">
           <Field
             id="ac-type"
             label="Tipo de aeronave"
             error={errors.aircraft_type_id?.message}
-            hint={canAddType ? '¿No está en la lista? «Nuevo tipo» lo agrega al catálogo.' : undefined}
+            hint={
+              canAddType
+                ? 'Busca en el catálogo de LAM o en la base de SimBrief. ¿Tampoco está ahí? «Nuevo tipo» lo captura a mano.'
+                : 'Busca en el catálogo de LAM o en la base de SimBrief; si eliges uno de SimBrief, se agrega al catálogo.'
+            }
           >
             <div className="flex gap-2">
-              <Select className="min-w-0 flex-1" {...fieldAria('ac-type', errors.aircraft_type_id?.message)} {...register('aircraft_type_id')}>
-                <option value={0}>Elige un tipo</option>
-                {types.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.icao_code} · {t.manufacturer} {t.model}
-                  </option>
-                ))}
-              </Select>
+              <div className="min-w-0 flex-1">
+                <AircraftTypePicker
+                  id="ac-type"
+                  types={types}
+                  library={library.data}
+                  value={choice}
+                  onChange={chooseType}
+                  invalid={Boolean(errors.aircraft_type_id)}
+                />
+              </div>
               {canAddType ? (
                 <Button variant="secondary" onClick={() => setAddingType(true)}>
                   <Plus className="size-4" aria-hidden />
@@ -182,6 +221,7 @@ export function AircraftDialog({
               ) : null}
             </div>
           </Field>
+          </div>
           <Field id="ac-registration" label="Matrícula" error={errors.registration?.message}>
             <Input
               className="font-mono uppercase"
@@ -302,6 +342,7 @@ export function AircraftTypeDialog({
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<TypeForm>({
     resolver: zodResolver(typeSchema),
@@ -317,6 +358,8 @@ export function AircraftTypeDialog({
       map_category: type?.map_category ?? 'auto',
     },
   });
+  const library = useAircraftLibrary(type === null);
+  const [fromLibrary, setFromLibrary] = useState<TypeChoice | null>(null);
   const [wIcao, wWake, wEngine, wPax, wCategory] = watch(['icao_code', 'wake_category', 'engine_type', 'max_passengers', 'map_category']);
   const autoCategory = defaultMapCategory((wIcao ?? '').toUpperCase(), wWake, wEngine, typeof wPax === 'number' ? wPax : wPax ? Number(wPax) : null);
   const shownCategory: MapCategory = wCategory === 'auto' ? autoCategory : mapCategory(wCategory);
@@ -354,6 +397,35 @@ export function AircraftTypeDialog({
       }
     >
       <form id="type-form" onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4 sm:grid-cols-2">
+        {type ? null : (
+          <div className="sm:col-span-2">
+            <Field id="type-simbrief" label="Buscar en la base de SimBrief" hint="Elige uno y se llenan los datos; revisa y ajusta lo que haga falta antes de guardar.">
+              <AircraftTypePicker
+                id="type-simbrief"
+                types={[]}
+                library={library.data}
+                libraryOnly
+                value={fromLibrary}
+                placeholder="A220, Cessna 172, ATR 72…"
+                onChange={(choice) => {
+                  setFromLibrary(choice);
+                  if (choice?.kind !== 'library') return;
+                  const l = choice.entry;
+                  const opts = { shouldDirty: true, shouldValidate: true };
+                  setValue('icao_code', l.icao_code, opts);
+                  setValue('manufacturer', l.manufacturer, opts);
+                  setValue('model', l.model, opts);
+                  setValue('wake_category', l.wake_category as TypeForm['wake_category'], opts);
+                  setValue('engine_type', l.engine_type as TypeForm['engine_type'], opts);
+                  setValue('max_passengers', l.max_passengers, opts);
+                  setValue('max_cargo_kg', l.max_cargo_kg || null, opts);
+                  setValue('cruise_speed_kts', l.cruise_speed_kts, opts);
+                  setValue('map_category', 'auto', opts);
+                }}
+              />
+            </Field>
+          </div>
+        )}
         <Field id="t-icao" label="Designador ICAO" error={errors.icao_code?.message}>
           <Input className="font-mono uppercase" disabled={Boolean(type)} {...fieldAria('t-icao', errors.icao_code?.message)} {...register('icao_code')} />
         </Field>

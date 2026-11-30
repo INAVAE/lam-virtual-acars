@@ -201,6 +201,7 @@ export type Database = {
       }
       aircraft: {
         Row: {
+          created_by: string | null
           aircraft_type_id: number
           airline_id: string
           base_airport_id: number | null
@@ -219,6 +220,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          created_by?: string | null
           aircraft_type_id: number
           airline_id: string
           base_airport_id?: number | null
@@ -237,6 +239,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          created_by?: string | null
           aircraft_type_id?: number
           airline_id?: string
           base_airport_id?: number | null
@@ -284,6 +287,72 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      aircraft_type_library: {
+        Row: {
+          ceiling_ft: number | null
+          cruise_speed_kts: number | null
+          engine_type: string
+          engines: string | null
+          icao_code: string
+          id: string
+          imported_at: string
+          is_cargo: boolean
+          manufacturer: string
+          max_cargo_kg: number | null
+          max_passengers: number | null
+          model: string
+          mtow_kg: number | null
+          name: string
+          popularity: number
+          source: string
+          source_updated_at: string | null
+          speed_text: string | null
+          wake_category: string
+        }
+        Insert: {
+          ceiling_ft?: number | null
+          cruise_speed_kts?: number | null
+          engine_type: string
+          engines?: string | null
+          icao_code: string
+          id: string
+          imported_at?: string
+          is_cargo?: boolean
+          manufacturer: string
+          max_cargo_kg?: number | null
+          max_passengers?: number | null
+          model: string
+          mtow_kg?: number | null
+          name: string
+          popularity?: number
+          source?: string
+          source_updated_at?: string | null
+          speed_text?: string | null
+          wake_category: string
+        }
+        Update: {
+          ceiling_ft?: number | null
+          cruise_speed_kts?: number | null
+          engine_type?: string
+          engines?: string | null
+          icao_code?: string
+          id?: string
+          imported_at?: string
+          is_cargo?: boolean
+          manufacturer?: string
+          max_cargo_kg?: number | null
+          max_passengers?: number | null
+          model?: string
+          mtow_kg?: number | null
+          name?: string
+          popularity?: number
+          source?: string
+          source_updated_at?: string | null
+          speed_text?: string | null
+          wake_category?: string
+        }
+        Relationships: []
       }
       aircraft_types: {
         Row: {
@@ -401,6 +470,7 @@ export type Database = {
           delay_tolerance_minutes: number
           max_active_bookings: number
           allow_direct_flights: boolean
+          pilots_register_aircraft: boolean
           pilots_register_routes: boolean
           public_tracking: boolean
           require_aircraft_at_origin: boolean
@@ -417,6 +487,7 @@ export type Database = {
           delay_tolerance_minutes?: number
           max_active_bookings?: number
           allow_direct_flights?: boolean
+          pilots_register_aircraft?: boolean
           pilots_register_routes?: boolean
           public_tracking?: boolean
           require_aircraft_at_origin?: boolean
@@ -433,6 +504,7 @@ export type Database = {
           delay_tolerance_minutes?: number
           max_active_bookings?: number
           allow_direct_flights?: boolean
+          pilots_register_aircraft?: boolean
           pilots_register_routes?: boolean
           public_tracking?: boolean
           require_aircraft_at_origin?: boolean
@@ -2639,6 +2711,7 @@ export type Database = {
       save_training: { Args: { p_training: Json; p_training_id: string | null }; Returns: string }
       search_training_instructors: { Args: { p_query: string }; Returns: Json }
       get_aircraft_requests: { Args: { p_airline_id: string }; Returns: Json }
+      add_aircraft_type_from_library: { Args: { p_library_id: string }; Returns: number }
       count_pending_aircraft_requests: { Args: never; Returns: number }
       request_aircraft: { Args: { p_airline_id: string; p_request: Json }; Returns: string }
       cancel_aircraft_request: { Args: { p_request_id: string }; Returns: undefined }

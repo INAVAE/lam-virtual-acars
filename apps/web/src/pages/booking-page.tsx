@@ -33,6 +33,7 @@ import {
   useMyFlights,
   useRouteAircraftOptions,
 } from '@/hooks/use-bookings';
+import { useCanRegisterAircraft } from '@/hooks/use-aircraft-library';
 import { useAircraftTypes } from '@/hooks/use-fleet';
 import { useWeather } from '@/hooks/use-weather';
 import { useProfile, type Airline } from '@/hooks/use-lam-data';
@@ -419,7 +420,7 @@ function DirectFlightDialog({
   const myTourLegs = useMyTourLegs();
   const profile = useProfile();
   const hasSimbriefUser = Boolean(profile.data?.simbrief_username?.trim());
-  const { canManage } = useAirlinePermissions(airline.id);
+  const canRegister = useCanRegisterAircraft(airline.id);
   const canAddType = useCanAddAircraftType();
   const types = useAircraftTypes();
 
@@ -639,7 +640,7 @@ function DirectFlightDialog({
                 Aeronave
                 {fleetSize > 0 ? <span className="ml-2 font-normal text-muted">{`${fleetSize} en la flota · ${available.length} disponibles`}</span> : null}
               </span>
-              {canManage && types.data ? (
+              {canRegister && types.data ? (
                 <Button size="sm" variant="secondary" onClick={() => setAddingAircraft(true)}>
                   <Plus className="size-4" aria-hidden />
                   Agregar avión a la flota
@@ -680,7 +681,7 @@ function DirectFlightDialog({
                 </div>
               ) : (
                 <p className="rounded-md border border-dashed border-line px-3 py-4 text-center text-sm text-muted">
-                  {canManage
+                  {canRegister
                     ? `Ninguna aeronave coincide con «${aircraftSearch.trim()}». Agrégala con «Agregar avión a la flota».`
                     : `Ninguna aeronave coincide con «${aircraftSearch.trim()}».`}
                 </p>
@@ -688,7 +689,7 @@ function DirectFlightDialog({
             ) : (
               <Alert>La aerolínea no tiene aeronaves registradas.</Alert>
             )}
-            {!canManage && fleetSize > 0 ? (
+            {!canRegister && fleetSize > 0 ? (
               <p className="mt-2 text-xs text-muted">
                 ¿No está el avión que vas a volar?{' '}
                 <Link to="/fleet?tab=requests&new=1" className="text-cyan underline-offset-2 hover:underline">

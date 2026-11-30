@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
+import { useAircraftLibrary, useCanRegisterAircraft, useImportAircraftLibrary } from '@/hooks/use-aircraft-library';
 import { useAircraftRequests } from '@/hooks/use-aircraft-requests';
 import { useAirlineSettings } from '@/hooks/use-airline-admin';
 import {
@@ -39,7 +40,7 @@ import {
 import { useAirlinePermissions, useCanAddAircraftType } from '@/lib/permissions';
 import { formatHours } from '@/lib/schedule';
 
-function FleetTable({ airline, canManage }: { airline: Airline; canManage: boolean }) {
+function FleetTable({ airline, canManage, canRegister }: { airline: Airline; canManage: boolean; canRegister: boolean }) {
   const fleet = useFleet(airline.id);
   const types = useAircraftTypes();
   const canAddType = useCanAddAircraftType();
@@ -117,7 +118,7 @@ function FleetTable({ airline, canManage }: { airline: Airline; canManage: boole
               </Select>
             </div>
           ) : null}
-          {canManage ? (
+          {canRegister ? (
             <Button onClick={() => setEditing('new')} disabled={!types.data}>
               <Plus className="size-4" aria-hidden />
               Agregar aeronave
@@ -160,7 +161,7 @@ function FleetTable({ airline, canManage }: { airline: Airline; canManage: boole
               <EmptyRow colSpan={columns}>
                 {fleet.data?.length
                   ? 'Ninguna aeronave coincide con los filtros.'
-                  : canManage
+                  : canRegister
                     ? 'La flota está vacía. Agrega la primera aeronave.'
                     : 'Esta aerolínea todavía no registra aeronaves.'}
               </EmptyRow>
@@ -313,6 +314,7 @@ function AircraftTypesTable() {
           </tbody>
         </Table>
       )}
+      <LibraryStrip />
       {editing ? <AircraftTypeDialog type={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );
@@ -321,7 +323,42 @@ function AircraftTypesTable() {
 // -----------------------------------------------------------------------------
 function FleetSection({ airline }: { airline: Airline }) {
   const { canManage } = useAirlinePermissions(airline.id);
-  return <FleetTable airline={airline} canManage={canManage} />;
+  const canRegister = useCanRegisterAircraft(airline.id);
+  return <FleetTable airline={airline} canManage={canManage} canRegister={canRegister} />;
+}
+
+/** Base de tipos de SimBrief: cuántos hay, cuándo se actualizó y, para el superadministrador, «Actualizar desde SimBrief». */
+function LibraryStrip() {
+  const { isOrgAdmin } = useAirlineScope();
+  const library = useAircraftLibrary();
+  const update = useImportAircraftLibrary();
+  const count = library.data?.length ?? 0;
+  const last = (library.data ?? []).reduce<string | null>((max, l) => (!max || l.imported_at > max ? l.imported_at : max), null);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+      <p className="text-sm text-muted">
+        {count > 0
+          ? `Base de SimBrief: ${count} tipos para buscar al dar de alta un avión o un tipo${last ? ` · actualizada el ${formatLocalDate(last)}` : ''}.`
+          : 'La base de tipos de SimBrief todavía no se ha descargado.'}
+      </p>
+      {isOrgAdmin ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={update.isPending}
+          onClick={() =>
+            update.mutate(undefined, {
+              onSuccess: (r) => toast.success(`Base de SimBrief actualizada: ${r.written} tipos${r.removed ? `, ${r.removed} retirados` : ''}`),
+              onError: (error) => toast.error(describeError(error)),
+            })
+          }
+        >
+          <RefreshCw className="size-4" aria-hidden />
+          Actualizar desde SimBrief
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 type FleetTab = 'fleet' | 'requests' | 'types';

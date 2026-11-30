@@ -19,6 +19,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Panel } from '@/components/ui/panel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, Td, Th } from '@/components/ui/table';
+import { useCanRegisterAircraft } from '@/hooks/use-aircraft-library';
 import { useAirlineSettings } from '@/hooks/use-airline-admin';
 import { useAircraftTypes } from '@/hooks/use-fleet';
 import { useAirlines, useMyMemberships } from '@/hooks/use-lam-data';
@@ -37,7 +38,7 @@ import { normalizeCallsign, CALLSIGN_PATTERN } from '@/lib/booking';
 import { cn } from '@/lib/cn';
 import { describeError } from '@/lib/errors';
 import { formatNumber, formatPilotNumber } from '@/lib/format';
-import { useAirlinePermissions, useCanAddAircraftType } from '@/lib/permissions';
+import { useCanAddAircraftType } from '@/lib/permissions';
 import { useTheme } from '@/lib/theme';
 import {
   enrollmentStatusLabels,
@@ -81,7 +82,7 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
   const settings = useAirlineSettings(airlineId);
   const airlines = useAirlines();
   const types = useAircraftTypes();
-  const { canManage } = useAirlinePermissions(airlineId);
+  const canRegister = useCanRegisterAircraft(airlineId);
   const canAddType = useCanAddAircraftType();
   const airline = airlines.data?.find((a) => a.id === airlineId) ?? null;
   // Con la flota libre no importan ubicación ni estado.
@@ -142,7 +143,7 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
                   <span className="ml-2 font-normal text-muted">{`${all.length} en la flota · ${available.length} disponibles`}</span>
                 ) : null}
               </span>
-              {canManage && airline && types.data ? (
+              {canRegister && airline && types.data ? (
                 <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
                   <Plus className="size-4" aria-hidden />
                   Agregar avión a la flota
@@ -187,7 +188,7 @@ function BookLegDialog({ tour, leg, enrollmentId, airlineId, onClose }: { tour: 
               </div>
             )}
             {tried && !aircraftId && all.length > 0 ? <p className="mt-1 text-sm text-danger-ink">Elige una aeronave disponible</p> : null}
-            {!canManage && all.length > 0 ? (
+            {!canRegister && all.length > 0 ? (
               <p className="mt-2 text-xs text-muted">
                 ¿No está el avión que vas a volar?{' '}
                 <Link to="/fleet?tab=requests&new=1" className="text-cyan underline-offset-2 hover:underline">

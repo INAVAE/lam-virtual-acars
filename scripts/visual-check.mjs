@@ -833,6 +833,18 @@ function rowsFor(url) {
       const slug = eqParam(url, 'slug');
       return slug ? AIRLINES.filter((a) => a.slug === slug) : AIRLINES;
     }
+    case 'aircraft_type_library':
+      return [
+        ['A20N', 'A20N', 'Airbus', 'A320-200N', 'M', 'jet', 186, 447, 'CFM LEAP-1A26'],
+        ['BCS3', 'BCS3', 'Airbus', 'A220-300', 'M', 'jet', 160, 447, 'PW1521G-3'],
+        ['B38M', 'B38M', 'Boeing', '737 MAX 8', 'M', 'jet', 189, 447, 'CFM LEAP-1B27'],
+        ['AT76', 'AT76', 'ATR', 'ATR-72-600', 'M', 'turboprop', 70, 308, 'PW127M'],
+        ['C172', 'C172', 'Cessna', '172R', 'L', 'piston', 3, 119, 'IO-360-L2A'],
+      ].map(([lid, icao, manufacturer, model, wake, engine, pax, kts, engines], n) => ({
+        id: lid, icao_code: icao, name: `${manufacturer} ${model}`, manufacturer, model, engines, wake_category: wake, engine_type: engine,
+        max_passengers: pax, max_cargo_kg: null, mtow_kg: null, cruise_speed_kts: kts, speed_text: null, ceiling_ft: null, is_cargo: false,
+        popularity: 1 - n / 10, source: 'simbrief', source_updated_at: now, imported_at: now,
+      }));
     case 'organizations':
       return [{ id: ORG_ID, slug: 'lam', name: 'Líneas Aéreas Mexicanas', created_at: now, updated_at: now }];
     case 'profiles':
@@ -857,7 +869,7 @@ function rowsFor(url) {
         { id: id(951), name: 'LAPTOP-VIEJA', token_prefix: 'lamd_a9Bc', app_version: '0.1.0', created_at: now, last_used_at: null, revoked_at: now },
       ];
     case 'airline_settings':
-      return [{ airline_id: eqParam(url, 'airline_id'), max_active_bookings: 3, booking_expiry_hours: 24, require_aircraft_at_origin: false, require_type_rating: true, control_fleet_availability: true, pilots_register_routes: true, allow_direct_flights: true, auto_approve_pireps: false, pirep_min_score: 80, public_tracking: true, delay_tolerance_minutes: 30, updated_at: now, updated_by: null, ...SETTINGS_OVERRIDE }];
+      return [{ airline_id: eqParam(url, 'airline_id'), max_active_bookings: 3, booking_expiry_hours: 24, require_aircraft_at_origin: false, require_type_rating: true, control_fleet_availability: true, pilots_register_routes: true, pilots_register_aircraft: true, allow_direct_flights: true, auto_approve_pireps: false, pirep_min_score: 80, public_tracking: true, delay_tolerance_minutes: 30, updated_at: now, updated_by: null, ...SETTINGS_OVERRIDE }];
     case 'airports': {
       const one = eqParam(url, 'id');
       return one ? AIRPORTS.filter((a) => String(a.id) === one) : AIRPORTS;
@@ -1418,6 +1430,16 @@ await shoot('78-pilots-all-airlines', 'pilots', {
 await shoot('79-pilots-lam', 'pilots', { waitFor: 'Jorge Lara' });
 await shoot('05-fleet', 'fleet', { airlineId: MXL.id, waitFor: 'XA-MXA' });
 await shoot('80-fleet-requests', 'fleet?tab=requests', { airlineId: MXL.id, waitFor: 'Para el tour transatlántico' });
+await shoot('81-aircraft-type-picker', 'fleet', {
+  airlineId: MXL.id,
+  waitFor: 'XA-MXA',
+  action: async (page) => {
+    await page.getByRole('button', { name: 'Agregar aeronave' }).click();
+    await page.locator('#ac-type').click();
+    await page.locator('#ac-type').fill('a2');
+    await page.getByText('Base de SimBrief · se agrega al catálogo').waitFor();
+  },
+});
 await shoot('06-fleet-types', 'fleet', {
   airlineId: MXL.id,
   waitFor: 'XA-MXA',

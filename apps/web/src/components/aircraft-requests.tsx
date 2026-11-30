@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/avatar';
 import { ConfirmButton } from '@/components/confirm-button';
+import { type TypeChoice, AircraftTypePicker } from '@/components/aircraft-type-picker';
 import { AircraftDialog } from '@/components/fleet-dialogs';
 import { RejectDialog } from '@/components/reject-dialog';
 import { Alert } from '@/components/ui/alert';
@@ -10,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
-import { Input, Select } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyRow, Table, Td, Th } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,6 +23,7 @@ import {
   type AircraftRequest,
   type AircraftRequestStatus,
 } from '@/hooks/use-aircraft-requests';
+import { useAircraftLibrary } from '@/hooks/use-aircraft-library';
 import { useAirlineSettings } from '@/hooks/use-airline-admin';
 import { useAircraftTypes, type AircraftType } from '@/hooks/use-fleet';
 import type { Airline } from '@/hooks/use-lam-data';
@@ -42,8 +44,6 @@ const statusTone: Record<AircraftRequestStatus, 'warn' | 'ok' | 'danger' | 'neut
   cancelled: 'neutral',
 };
 
-const NEW_TYPE = 'new';
-
 /** «Airbus A330-900» → fabricante «Airbus», modelo «A330-900», para abrir «Nuevo tipo» con lo que pidió el piloto. */
 function splitTypeName(icao: string | null, name: string | null) {
   const text = (name ?? '').trim();
@@ -58,7 +58,9 @@ function splitTypeName(icao: string | null, name: string | null) {
 /** Formulario del piloto para pedir el alta de una aeronave. */
 export function RequestAircraftDialog({ airline, types, onClose }: { airline: Airline; types: AircraftType[]; onClose: () => void }) {
   const request = useRequestAircraft();
-  const [typeId, setTypeId] = useState('');
+  const library = useAircraftLibrary();
+  const [choice, setChoice] = useState<TypeChoice | null>(null);
+  const [manual, setManual] = useState(false);
   const [icao, setIcao] = useState('');
   const [typeName, setTypeName] = useState('');
   const [registration, setRegistration] = useState('');
@@ -66,9 +68,9 @@ export function RequestAircraftDialog({ airline, types, onClose }: { airline: Ai
   const [notes, setNotes] = useState('');
   const [tried, setTried] = useState(false);
 
-  const isNew = typeId === NEW_TYPE;
+  const isNew = manual;
   const errors = {
-    type: !typeId ? 'Elige el tipo de aeronave' : undefined,
+    type: !choice && !manual ? 'Elige el tipo de aeronave' : undefined,
     icao: isNew && !/^[A-Z][A-Z0-9]{1,3}$/.test(icao.trim().toUpperCase()) ? 'ICAO de 2 a 4 caracteres (A339)' : undefined,
     typeName: isNew && typeName.trim().length < 3 ? 'Escribe fabricante y modelo (por ejemplo Airbus A330-900)' : undefined,
     registration:
@@ -86,9 +88,9 @@ export function RequestAircraftDialog({ airline, types, onClose }: { airline: Ai
       await request.mutateAsync({
         airlineId: airline.id,
         input: {
-          aircraft_type_id: isNew ? null : Number(typeId),
-          type_icao: isNew ? icao.trim().toUpperCase() : null,
-          type_name: isNew ? typeName.trim() : null,
+          aircraft_type_id: !isNew && choice?.kind === 'catalog' ? choice.type.id : null,
+          type_icao: isNew ? icao.trim().toUpperCase() : choice?.kind === 'library' ? choice.entry.icao_code : null,
+          type_name: isNew ? typeName.trim() : choice?.kind === 'library' ? `${choice.entry.manufacturer} ${choice.entry.model}`.slice(0, 80) : null,
           registration: registration.trim().toUpperCase() || null,
           sim_aircraft: sim.trim() || null,
           notes: notes.trim() || null,
@@ -121,17 +123,32 @@ export function RequestAircraftDialog({ airline, types, onClose }: { airline: Ai
       }
     >
       <form id="aircraft-request-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-        <Field id="ar-type" label="Tipo de aeronave" error={show(errors.type)} hint={isNew ? undefined : '¿No está en la lista? Elige «Otro tipo (no está en la lista)».'}>
-          <Select id="ar-type" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-            <option value="">Elige un tipo</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.icao_code} · {t.manufacturer} {t.model}
-              </option>
-            ))}
-            <option value={NEW_TYPE}>Otro tipo (no está en la lista)</option>
-          </Select>
-        </Field>
+        <div className="sm:col-span-2">
+          <Field id="ar-type" label="Tipo de aeronave" error={show(errors.type)} hint="Busca en el catálogo de LAM o en la base de SimBrief.">
+            {manual ? (
+              <p className="flex items-center justify-between gap-2 rounded-md border border-dashed border-line px-3 py-2 text-sm text-muted">
+                Tipo que no está en ninguna lista: escribe su ICAO y nombre abajo.
+                <Button size="sm" variant="ghost" onClick={() => setManual(false)}>
+                  Buscar en la lista
+                </Button>
+              </p>
+            ) : (
+              <AircraftTypePicker id="ar-type" types={types} library={library.data} value={choice} onChange={setChoice} invalid={Boolean(show(errors.type))} />
+            )}
+          </Field>
+          {!manual ? (
+            <button
+              type="button"
+              className="mt-1 text-xs text-cyan underline-offset-2 hover:underline"
+              onClick={() => {
+                setManual(true);
+                setChoice(null);
+              }}
+            >
+              No está en ninguna lista
+            </button>
+          ) : null}
+        </div>
         {isNew ? (
           <div className="grid grid-cols-[7rem_1fr] gap-3">
             <Field id="ar-icao" label="ICAO" error={show(errors.icao)}>
@@ -141,9 +158,7 @@ export function RequestAircraftDialog({ airline, types, onClose }: { airline: Ai
               <Input id="ar-type-name" maxLength={80} placeholder="Airbus A330-900" value={typeName} onChange={(e) => setTypeName(e.target.value)} />
             </Field>
           </div>
-        ) : (
-          <div className="hidden sm:block" />
-        )}
+        ) : null}
         <Field id="ar-registration" label="Matrícula sugerida (opcional)" error={show(errors.registration)} hint="La que usa tu librea, si la sabes.">
           <Input
             id="ar-registration"
@@ -256,11 +271,7 @@ export function AircraftRequestsPanel({ airline, startOpen = false, onStarted }:
         <tbody>
           {rows.length === 0 ? (
             <EmptyRow colSpan={columns}>
-              {filter === 'open'
-                ? canResolve
-                  ? 'No hay solicitudes pendientes.'
-                  : 'No tienes solicitudes pendientes.'
-                : 'Todavía no hay solicitudes.'}
+              {filter === 'open' ? (canResolve ? 'No hay solicitudes pendientes.' : 'No tienes solicitudes pendientes.') : 'Todavía no hay solicitudes.'}
             </EmptyRow>
           ) : (
             rows.map((r) => (
