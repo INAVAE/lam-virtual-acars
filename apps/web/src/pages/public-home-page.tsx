@@ -49,7 +49,7 @@ export function PublicHomePage() {
               Mexicanas
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted">
-              Reserva vuelos, vuela en Microsoft Flight Simulator 2024 y deja que el ACARS registre tu operación y genere
+              Reserva vuelos, vuela en Microsoft Flight Simulator 2020 o 2024 y deja que el ACARS registre tu operación y genere
               el PIREP. Una cuenta, varias aerolíneas virtuales.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">

@@ -1,14 +1,15 @@
 LAM ACARS · Líneas Aéreas Mexicanas
-Conector de MSFS 2024 para LAM Virtual ACARS
+Conector de MSFS 2020 y 2024 para LAM Virtual ACARS
 
 Requisitos
 - Windows 10 u 11 de 64 bits.
-- Microsoft Flight Simulator 2024.
+- Microsoft Flight Simulator 2020 o 2024.
 - Una cuenta de piloto en https://inavae.github.io/lam-virtual-acars/
 
 Instalación
 1. Descomprime la carpeta LamAcars donde quieras (por ejemplo, Documentos).
-2. Verifica que SimConnect.dll esté junto a LamAcars.exe.
+2. Verifica que SimConnect.dll esté junto a LamAcars.exe (es la de MSFS 2024) y que
+   la carpeta msfs2020 tenga la suya (la de MSFS 2020).
 3. Abre LamAcars.exe. Windows puede mostrar "Windows protegió su PC" porque el
    ejecutable no está firmado: elige "Más información" → "Ejecutar de todas formas".
    Compara antes la suma SHA-256 del zip con la publicada en la página de descarga.
@@ -20,7 +21,8 @@ Vincular el equipo (una sola vez)
 
 Volar
 1. Reserva el vuelo e importa el plan de SimBrief en la web (My Flights).
-2. Abre MSFS 2024 y carga la aeronave en la puerta de salida.
+2. Abre MSFS 2020 o 2024 y carga la aeronave en la puerta de salida. El conector ve
+   cuál abriste y usa su SimConnect; si cambias de simulador, cierra y abre el conector.
 3. En el conector elige el vuelo y pulsa "Iniciar ACARS".
 4. Vuela normalmente. El conector detecta las fases solo.
 5. Al llegar, apaga motores y pon el freno de estacionamiento: el vuelo se cierra solo.

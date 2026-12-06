@@ -54,7 +54,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     summary: 'Para qué sirve la plataforma y hasta dónde llega.',
     audience: 'all',
     steps: [
-      ['Qué es', 'La plataforma de operaciones de las aerolíneas virtuales de LAM para Microsoft Flight Simulator 2024: reservas, plan de vuelo con SimBrief, registro automático del vuelo con el conector LAM ACARS, PIREP con puntaje, mapa en vivo, clima, tours, eventos y estadísticas.'],
+      ['Qué es', 'La plataforma de operaciones de las aerolíneas virtuales de LAM para Microsoft Flight Simulator 2020 y 2024: reservas, plan de vuelo con SimBrief, registro automático del vuelo con el conector LAM ACARS, PIREP con puntaje, mapa en vivo, clima, tours, eventos y estadísticas.'],
       ['Las dos piezas', 'La web, que se abre en cualquier navegador sin instalar nada, y el conector LAM ACARS, una aplicación de Windows que lee el simulador y envía el vuelo a la web.'],
       ['Una cuenta, varias aerolíneas', 'Tu cuenta y tu número de piloto (LAM + 4 dígitos) son únicos en LAM. Con la misma cuenta te unes a una o varias aerolíneas, y en cada una puedes tener un rol distinto.'],
       ['Más espacio en pantalla', 'El botón junto al selector de aerolínea oculta el menú lateral y lo deja solo con iconos (pasa el puntero para ver el nombre); se recuerda en tu navegador. El mapa, las tarjetas y las gráficas tienen el botón «Ampliar» (⤢): ocupan toda la ventana, y desde ahí pasas a pantalla completa o los abres en otra pestaña. Esc o «Cerrar» los regresan.'],
@@ -119,9 +119,10 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     summary: 'La aplicación de Windows que registra tu vuelo.',
     audience: 'pilot',
     steps: [
-      ['Requisitos', 'Windows 10 u 11 de 64 bits y Microsoft Flight Simulator 2024.'],
+      ['Requisitos', 'Windows 10 u 11 de 64 bits y Microsoft Flight Simulator 2020 o 2024.'],
       ['Descárgalo', 'De la página de versiones del proyecto (github.com/INAVAE/lam-virtual-acars/releases): el archivo LamAcars-<versión>-win-x64.zip de la versión más reciente. Junto a él se publica su suma SHA-256 para comprobar la descarga.'],
       ['Descomprime y abre', 'Descomprime la carpeta donde quieras y abre LamAcars.exe. Si Windows muestra «Windows protegió su PC», elige «Más información» → «Ejecutar de todas formas»: el ejecutable no está firmado.'],
+      ['MSFS 2020 o 2024', 'el conector ve qué simulador tienes abierto y usa su propia SimConnect (la de 2020 va en la carpeta msfs2020 del paquete). Si cambias de simulador con el conector abierto, ciérralo y vuelve a abrirlo. El PIREP muestra con cuál volaste.'],
       ['Vincula el equipo (una sola vez)', 'En el conector pulsa «Vincular este equipo» y aparece un código de 8 caracteres. En la web, Settings → Dispositivos ACARS, escríbelo y pulsa «Vincular equipo». En unos segundos el conector muestra tu nombre.'],
       ['Actualizaciones', 'El conector busca versiones nuevas solo cada 6 horas y con el botón «Buscar actualización» (arriba a la derecha). Si hay una, «Descargar e instalar» la descarga, comprueba su suma SHA-256, cierra el conector y lo abre ya actualizado; tu vinculación, tus vuelos pendientes y la bitácora se conservan. Con un vuelo en curso el botón se desactiva: termina o abandona el vuelo y después instala. Desde la versión 0.1.36; si tienes una anterior, descarga la 0.1.36 a mano una última vez.'],
       ['Siempre visible', 'El botón «Siempre visible» (debajo de «Buscar actualización», o en el menú del icono junto al reloj) deja la ventana del conector encima del simulador aunque estés usando MSFS. Funciona con MSFS en ventana o en pantalla completa sin bordes; en pantalla completa exclusiva Windows no deja dibujar ventanas encima. Para quitarlo pulsa «Quitar del frente». Se recuerda al volver a abrir el conector.'],
@@ -189,7 +190,7 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     summary: 'Del simulador al PIREP, sin capturar nada a mano.',
     audience: 'pilot',
     steps: [
-      ['Carga el avión en la puerta', 'Abre MSFS 2024 con la aeronave de la reserva en el aeropuerto de origen, con motores apagados.'],
+      ['Carga el avión en la puerta', 'Abre MSFS 2020 o 2024 con la aeronave de la reserva en el aeropuerto de origen, con motores apagados.'],
       ['Inicia ACARS', 'En el conector elige el vuelo de la lista y pulsa «Iniciar ACARS». Desde ahí detecta solo las 15 fases: embarque, pushback, rodaje, despegue, ascenso, crucero, descenso, aproximación, aterrizaje, rodaje de llegada y llegada.'],
       ['Carga el combustible antes del pushback', 'La carga en tierra antes de quitar los calzos es normal y solo se informa. Agregar combustible después del pushback es una falta grave.'],
       ['Vuela normalmente', 'El conector envía la posición cada pocos segundos y guarda una lectura por segundo. Si se cae internet, guarda todo y lo envía al recuperar la conexión; si cierras el conector, al abrirlo el vuelo se reanuda.'],
@@ -504,6 +505,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-12-05', 'LAM ACARS funciona también con MSFS 2020: el conector detecta qué simulador está abierto y usa su SimConnect; el PIREP muestra con cuál se voló.'],
   ['2026-11-30', 'PIREP: la lista es más compacta (folio y fecha juntos, callsign y etiqueta del tour en una línea) y se desplaza dentro de su recuadro con el encabezado fijo, así la barra horizontal queda a la vista sin bajar hasta el final.'],
   ['2026-11-30', 'Recordatorio por correo 3 horas antes de cada entrenamiento y avisos para instructores: inscripciones nuevas por confirmar y lista de confirmados antes de empezar (Settings → Avisos por correo → «Si impartes entrenamientos»).'],
   ['2026-11-30', 'Correos de entrenamientos: inscripción pendiente, confirmada o no aprobada, cambio de horario y cancelación, con fecha y hora, instructores, canal de Discord con botón para entrar e invitación .ics para tu calendario.'],

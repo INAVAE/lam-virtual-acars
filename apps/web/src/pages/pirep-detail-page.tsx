@@ -68,6 +68,24 @@ function Fact({ label, children, mono = false }: { label: string; children: Reac
   );
 }
 
+const SIMULATORS: Record<string, string> = { msfs2020: 'MSFS 2020', msfs2024: 'MSFS 2024' };
+
+function simulatorLabel(value: unknown): string | null {
+  return typeof value === 'string' ? (SIMULATORS[value] ?? null) : null;
+}
+
+/** Simulador del vuelo: lo anota el conector al iniciar ACARS (desde la versión con soporte para MSFS 2020). */
+function flightSimulator(events: FlightEvent[]): string | null {
+  for (const e of events) {
+    const d = e.data as Record<string, unknown> | null;
+    if (e.type === 'note' && d?.kind === 'adapter') {
+      const label = simulatorLabel(d.simulator);
+      if (label) return label;
+    }
+  }
+  return null;
+}
+
 function ZTime({ iso }: { iso: string | null }) {
   return iso ? <DualTimeText value={iso} withDate /> : <>—</>;
 }
@@ -130,7 +148,9 @@ function eventDetail(e: FlightEvent): string {
         const flaps = flapsNote(d);
         if (flaps) return `${flaps.label}${flaps.detail ? ` · ${flaps.detail}` : ''}`;
       }
-      return d.kind === 'adapter' ? `Adaptador ${String(d.adapter ?? '')}${d.sdk ? ' con SDK' : ''}` : String(d.kind ?? '');
+      return d.kind === 'adapter'
+        ? `${simulatorLabel(d.simulator) ? `${simulatorLabel(d.simulator)} · ` : ''}Adaptador ${String(d.adapter ?? '')}${d.sdk ? ' con SDK' : ''}`
+        : String(d.kind ?? '');
     case 'aircraft_changed':
       return String(d.title ?? '');
     default:
@@ -1199,6 +1219,7 @@ export function PirepDetailPage() {
             {metrics.sim_aircraft_title ?? '—'}
             {metrics.sim_aircraft_icao ? <span className="ml-1 font-mono text-xs text-muted">{metrics.sim_aircraft_icao}</span> : null}
           </Fact>
+          <Fact label="Simulador">{flightSimulator(track.data?.events ?? []) ?? '—'}</Fact>
           <Fact label="LAM ACARS" mono>
             {metrics.client_version ?? '—'}
           </Fact>

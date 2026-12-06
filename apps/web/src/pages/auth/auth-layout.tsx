@@ -28,7 +28,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         </Link>
         <UtcClock size="lg" className="relative items-start" />
         <p className="relative max-w-md text-muted">
-          Operaciones de las aerolíneas virtuales de Líneas Aéreas Mexicanas en Microsoft Flight Simulator 2024.
+          Operaciones de las aerolíneas virtuales de Líneas Aéreas Mexicanas en Microsoft Flight Simulator 2020 y 2024.
         </p>
       </aside>
 

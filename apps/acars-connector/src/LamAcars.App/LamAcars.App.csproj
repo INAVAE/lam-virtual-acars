@@ -36,4 +36,8 @@
     <!-- DLL nativa del SDK de MSFS 2024. No está en el repositorio: CI la agrega al paquete. -->
     <None Include="..\..\lib\SimConnect.dll" Link="SimConnect.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <ItemGroup Condition="Exists('..\..\lib\msfs2020\SimConnect.dll')">
+    <!-- La del SDK de MSFS 2020: la de 2024 no está soportada contra MSFS 2020. CI la agrega al paquete. -->
+    <None Include="..\..\lib\msfs2020\SimConnect.dll" Link="msfs2020\SimConnect.dll" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
 </Project>

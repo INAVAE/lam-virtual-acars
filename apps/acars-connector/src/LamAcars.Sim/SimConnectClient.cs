@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using LamAcars.Core;
 using LamAcars.Core.Aircraft;
 using LamAcars.Core.Models;
 
@@ -7,20 +9,34 @@ namespace LamAcars.Sim;
 
 public enum SimStatus
 {
-    /// <summary>No se encontró SimConnect.dll junto al conector.</summary>
+    /// <summary>No se encontró la SimConnect.dll del simulador abierto.</summary>
     LibraryMissing,
     Disconnected,
     Connected,
+    /// <summary>Se cambió de simulador con el conector abierto: hay que reiniciarlo para cargar la otra SimConnect.dll.</summary>
+    RestartRequired,
 }
 
 /// <summary>
-/// Conexión con MSFS 2024. Reintenta cada 5 s mientras el simulador no esté
-/// abierto, lee la aeronave del usuario a ~6 lecturas por segundo (datos
-/// etiquetados, para tolerar variables que una aeronave no tenga) y avisa
-/// pausas y cambios de aeronave.
+/// Conexión con MSFS 2020 o 2024. Cada 5 s mira qué simulador está abierto y,
+/// la primera vez, carga su SimConnect.dll (ver <see cref="Simulators"/>). Lee
+/// la aeronave del usuario a ~6 lecturas por segundo (datos etiquetados, para
+/// tolerar variables que una aeronave no tenga) y avisa pausas y cambios de aeronave.
 /// </summary>
 public sealed class SimConnectClient : IDisposable
 {
+    // Ruta de la SimConnect.dll elegida; el resolvedor la usa en la primera llamada nativa.
+    private static string? s_libraryPath;
+
+    static SimConnectClient()
+    {
+        NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, (name, _, _) =>
+        {
+            if (!name.StartsWith("SimConnect", StringComparison.OrdinalIgnoreCase) || s_libraryPath is not { } path) return IntPtr.Zero;
+            return NativeLibrary.TryLoad(path, out var handle) ? handle : IntPtr.Zero;
+        });
+    }
+
     private const uint DefNumeric = 1;
     private const uint DefStrings = 2;
     private const uint ReqNumeric = 1;
@@ -50,6 +66,8 @@ public sealed class SimConnectClient : IDisposable
     private readonly Dictionary<string, (double Value, long Since)> _diagnosticsPending = new();
     private readonly string?[] _strings = new string?[StringVars.Length];
     private bool _paused;
+    private SimVersion? _switchLoggedFor;
+    private SimVersion? _missingLoggedFor;
 
     // Datos de cliente (SDK de PMDG): último bloque recibido por área y conteo para identificar la aeronave por sus datos.
     private static readonly IReadOnlyList<ClientDataArea> Areas = AdapterRegistry.ClientDataAreas;
@@ -61,6 +79,12 @@ public sealed class SimConnectClient : IDisposable
     private volatile IReadOnlyDictionary<string, double> _lastValues = new Dictionary<string, double>();
 
     public SimStatus Status { get; private set; } = SimStatus.Disconnected;
+
+    /// <summary>Simulador cuya SimConnect.dll quedó cargada (o se intentó cargar); null antes de ver uno abierto.</summary>
+    public SimVersion? Simulator { get; private set; }
+
+    /// <summary>Simulador abierto ahora mismo, según sus procesos.</summary>
+    public SimVersion? Running { get; private set; }
     public AircraftIdentity? Aircraft { get; private set; }
     public IAircraftAdapter Adapter => _adapter;
 
@@ -131,8 +155,57 @@ public sealed class SimConnectClient : IDisposable
         while (_running && Environment.TickCount64 < until) Thread.Sleep(Math.Min(100, ms));
     }
 
+    private static SimVersion? DetectRunning()
+    {
+        var found = new List<string>();
+        foreach (var name in Simulators.ProcessNames)
+        {
+            var processes = Process.GetProcessesByName(name);
+            if (processes.Length > 0) found.Add(name);
+            foreach (var p in processes) p.Dispose();
+        }
+        return Simulators.Detect(found);
+    }
+
     private bool TryOpen()
     {
+        var running = DetectRunning();
+        Running = running;
+        if (running is null)
+        {
+            SetStatus(SimStatus.Disconnected);
+            return false;
+        }
+
+        if (Simulator is { } loaded && loaded != running)
+        {
+            if (_switchLoggedFor != running)
+            {
+                _switchLoggedFor = running;
+                Log?.Invoke($"Se abrió {Simulators.Label(running.Value)} y el conector ya cargó la SimConnect de {Simulators.Label(loaded)}: reinicia LAM ACARS");
+            }
+            SetStatus(SimStatus.RestartRequired);
+            return false;
+        }
+
+        if (Simulator is null)
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, Simulators.LibraryPath(running.Value));
+            if (!File.Exists(path))
+            {
+                if (_missingLoggedFor != running)
+                {
+                    _missingLoggedFor = running;
+                    Log?.Invoke($"Falta {path} para {Simulators.Label(running.Value)}");
+                }
+                SetStatus(SimStatus.LibraryMissing);
+                return false;
+            }
+            s_libraryPath = path;
+            Simulator = running;
+            Log?.Invoke($"{Simulators.Label(running.Value)} abierto: se usa {Simulators.LibraryPath(running.Value)}");
+        }
+
         try
         {
             var hr = Native.SimConnect_Open(out var handle, "LAM ACARS", IntPtr.Zero, 0, IntPtr.Zero, 0);
@@ -144,7 +217,7 @@ public sealed class SimConnectClient : IDisposable
             _handle = handle;
             _adapterSince = Environment.TickCount64;
             Configure();
-            Log?.Invoke("Conectado a MSFS por SimConnect");
+            Log?.Invoke($"Conectado a {Simulators.Label(Simulator!.Value)} por SimConnect");
             SetStatus(SimStatus.Connected);
             return true;
         }
@@ -220,6 +293,18 @@ public sealed class SimConnectClient : IDisposable
                 var code = Marshal.ReadInt32(data, Native.OffsetException);
                 var index = Marshal.ReadInt32(data, Native.OffsetExceptionIndex);
                 Log?.Invoke($"SimConnect excepción {code} (parámetro {index})");
+                break;
+            }
+            case Native.RecvId.Open:
+            {
+                // SIMCONNECT_RECV_OPEN: nombre de la aplicación (256 bytes) y versiones; solo para la bitácora.
+                if (size >= Native.RecvHeaderSize + 256 + 8)
+                {
+                    var app = Marshal.PtrToStringAnsi(data + Native.RecvHeaderSize)?.TrimEnd('\0') ?? "?";
+                    var major = Marshal.ReadInt32(data, Native.RecvHeaderSize + 256);
+                    var minor = Marshal.ReadInt32(data, Native.RecvHeaderSize + 260);
+                    Log?.Invoke($"Simulador: {app} {major}.{minor}");
+                }
                 break;
             }
             case Native.RecvId.Quit:
