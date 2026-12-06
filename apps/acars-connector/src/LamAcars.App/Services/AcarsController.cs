@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using LamAcars.Core;
 using LamAcars.Core.Aircraft;
 using LamAcars.Core.Api;
 using LamAcars.Core.Engine;
@@ -485,6 +486,7 @@ public sealed class AcarsController : INotifyPropertyChanged, IDisposable
             AddFlightEvent(FlightEventTypes.Note, new Dictionary<string, object?>
             {
                 ["kind"] = "adapter",
+                ["simulator"] = _sim.Simulator is { } sim ? Simulators.Wire(sim) : null,
                 ["adapter"] = _sim.Adapter.Name,
                 ["title"] = aircraft?.Title,
                 ["icao"] = _sim.AircraftIcao,
@@ -656,9 +658,12 @@ public sealed class AcarsController : INotifyPropertyChanged, IDisposable
         Set(nameof(SimConnected), () => SimConnected = connected);
         Set(nameof(SimStatusText), () => SimStatusText = status switch
         {
-            SimStatus.Connected => "MSFS conectado",
-            SimStatus.LibraryMissing => "Falta SimConnect.dll junto a LamAcars.exe",
-            _ => "Esperando MSFS 2024…",
+            SimStatus.Connected => _sim.Simulator is { } sim ? $"{Simulators.Label(sim)} conectado" : "MSFS conectado",
+            SimStatus.LibraryMissing => _sim.Running == SimVersion.Msfs2020
+                ? "Falta la SimConnect.dll de MSFS 2020 (carpeta msfs2020)"
+                : "Falta SimConnect.dll junto a LamAcars.exe",
+            SimStatus.RestartRequired => "Cambiaste de simulador: cierra LAM ACARS y vuelve a abrirlo",
+            _ => "Esperando MSFS 2020 o 2024…",
         });
         OnPropertyChanged(nameof(CanStartFlight));
 

@@ -384,7 +384,7 @@ const modules: { name: string; phase: number; done: boolean }[] = [
   { name: 'Cuentas, roles y aerolíneas', phase: 1, done: true },
   { name: 'Administración de pilotos, flota, aeropuertos y rutas', phase: 2, done: true },
   { name: 'Reservas e integración con SimBrief', phase: 3, done: true },
-  { name: 'LAM ACARS Connector para MSFS 2024', phase: 4, done: true },
+  { name: 'LAM ACARS Connector para MSFS 2020 y 2024', phase: 4, done: true },
   { name: 'PIREP automático y evaluación', phase: 5, done: true },
   { name: 'Mapa en vivo y Operations Center', phase: 6, done: true },
   { name: 'Mapa estilo IVAO y Tours', phase: 7, done: true },

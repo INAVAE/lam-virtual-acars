@@ -46,7 +46,7 @@
       <StackPanel VerticalAlignment="Center">
         <TextBlock Text="LAM ACARS" FontSize="20" FontWeight="SemiBold" />
         <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap">
-          <Run Text="Líneas Aéreas Mexicanas · conector para MSFS 2024 · v" /><Run Text="{Binding Version, Mode=OneWay}" />
+          <Run Text="Líneas Aéreas Mexicanas · conector para MSFS 2020 y 2024 · v" /><Run Text="{Binding Version, Mode=OneWay}" />
         </TextBlock>
       </StackPanel>
     </DockPanel>

@@ -86,6 +86,19 @@ jobs:
             echo "::warning title=SimConnect::No se encontró SimConnect.dll en el borrador 'deps-simconnect'. El paquete pedirá copiarla junto a LamAcars.exe."
             echo "SIMCONNECT=no" >> "$GITHUB_ENV"
           fi
+          # La del SDK de MSFS 2020 (la de 2024 no está soportada contra 2020): el archivo con «2020» en el nombre.
+          asset2020=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+            --jq '[.[] | select(.tag_name == "deps-simconnect") | .assets[] | select((.name | test("2020")) and (.name | test("\\.dll$"; "i"))) | .id][0] // empty')
+          if [ -n "$asset2020" ]; then
+            mkdir -p apps/acars-connector/lib/msfs2020
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset2020" > apps/acars-connector/lib/msfs2020/SimConnect.dll
+            size=$(stat -c %s apps/acars-connector/lib/msfs2020/SimConnect.dll 2>/dev/null || wc -c < apps/acars-connector/lib/msfs2020/SimConnect.dll)
+            echo "SimConnect.dll de MSFS 2020 incluida ($size bytes)"
+            echo "SIMCONNECT2020=si" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=SimConnect 2020::No se encontró la SimConnect de MSFS 2020 en el borrador 'deps-simconnect'. El paquete solo servirá con MSFS 2024."
+            echo "SIMCONNECT2020=no" >> "$GITHUB_ENV"
+          fi
       - name: Publicar ejecutable
         run: scripts/ci-run.sh "Publicación del conector" dotnet publish apps/acars-connector/src/LamAcars.App -c Release -o out/LamAcars -p:Version=$VERSION -clp:ErrorsOnly
       - name: Empaquetar
@@ -96,13 +109,22 @@ jobs:
             echo "Este paquete NO incluye SimConnect.dll: copiala desde el SDK de MSFS 2024 junto a LamAcars.exe." >> out/LamAcars/LEEME.txt
           fi
           ls -la out/LamAcars
+          if [ "$SIMCONNECT2020" = "no" ]; then
+            echo "Este paquete NO incluye la SimConnect.dll de MSFS 2020: solo funciona con MSFS 2024." >> out/LamAcars/LEEME.txt
+          fi
           if [ "$SIMCONNECT" = "si" ] && [ ! -f out/LamAcars/SimConnect.dll ]; then
             echo "::error title=Paquete::SimConnect.dll no quedó junto a LamAcars.exe"; exit 1
+          fi
+          if [ "$SIMCONNECT2020" = "si" ] && [ ! -f out/LamAcars/msfs2020/SimConnect.dll ]; then
+            echo "::error title=Paquete::La SimConnect.dll de MSFS 2020 no quedó en msfs2020"; exit 1
+          fi
+          if [ "$SIMCONNECT" = "si" ] && [ "$SIMCONNECT2020" = "si" ] && cmp -s out/LamAcars/SimConnect.dll out/LamAcars/msfs2020/SimConnect.dll; then
+            echo "::error title=Paquete::Las SimConnect.dll de 2020 y 2024 son el mismo archivo"; exit 1
           fi
           cd out
           7z a -tzip "LamAcars-$VERSION-win-x64.zip" LamAcars > /dev/null
           sha256sum "LamAcars-$VERSION-win-x64.zip" | tee "LamAcars-$VERSION-win-x64.zip.sha256"
-          echo "::notice title=Conector::LamAcars-$VERSION-win-x64.zip (SimConnect: $SIMCONNECT) $(cut -d' ' -f1 LamAcars-$VERSION-win-x64.zip.sha256)"
+          echo "::notice title=Conector::LamAcars-$VERSION-win-x64.zip (SimConnect 2024: $SIMCONNECT, 2020: $SIMCONNECT2020) $(cut -d' ' -f1 LamAcars-$VERSION-win-x64.zip.sha256)"
       - uses: actions/upload-artifact@v4
         with:
           name: LamAcars-${{ env.VERSION }}-win-x64
@@ -116,7 +138,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(cut -d' ' -f1 out/LamAcars-$VERSION-win-x64.zip.sha256)
-          notes=$(printf 'LAM ACARS %s para MSFS 2024 (Windows 10/11, 64 bits).\n\nSHA-256 del zip: `%s`\n\nInstrucciones: descomprime, abre LamAcars.exe y vincula el equipo desde la web (Settings → Dispositivos ACARS).' "$VERSION" "$sha")
+          notes=$(printf 'LAM ACARS %s para MSFS 2020 y 2024 (Windows 10/11, 64 bits).\n\nSHA-256 del zip: `%s`\n\nInstrucciones: descomprime, abre LamAcars.exe y vincula el equipo desde la web (Settings → Dispositivos ACARS).' "$VERSION" "$sha")
           # La salida de gh se copia a una anotación: los registros no siempre se pueden leer fuera de GitHub.
           if ! out=$(gh release create "connector-v$VERSION" out/LamAcars-$VERSION-win-x64.zip out/LamAcars-$VERSION-win-x64.zip.sha256 \
             --title "LAM ACARS $VERSION" --notes "$notes" --prerelease --target "$GITHUB_SHA" 2>&1); then

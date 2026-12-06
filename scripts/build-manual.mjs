@@ -203,7 +203,7 @@ tr { break-inside: avoid; }
   </div>
   <div>
     <div class="bar"></div>
-    <p class="meta"><b>Líneas Aéreas Mexicanas · operaciones virtuales para Microsoft Flight Simulator 2024</b><br>
+    <p class="meta"><b>Líneas Aéreas Mexicanas · operaciones virtuales para Microsoft Flight Simulator 2020 y 2024</b><br>
     Contenido actualizado el ${esc(MANUAL_UPDATED)} · versión de la web ${esc(VERSION)} · generado el ${generated}<br>
     ${esc(SITE)}<br>
     Proyecto de simulación. Las aerolíneas basadas en marcas reales son operaciones virtuales no oficiales y no tienen relación con esas compañías.</p>

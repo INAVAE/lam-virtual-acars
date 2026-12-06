@@ -122,7 +122,7 @@ export function Sidebar({ isOrgAdmin, onNavigate, collapsed = false }: { isOrgAd
 
       {collapsed ? null : (
         <p className="border-t border-line px-4 py-3 text-xs leading-snug text-muted">
-          Simulación para Microsoft Flight Simulator 2024. Las aerolíneas basadas en marcas reales son operaciones
+          Simulación para Microsoft Flight Simulator 2020 y 2024. Las aerolíneas basadas en marcas reales son operaciones
           virtuales no oficiales.
         </p>
       )}
