@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { greatCirclePoints } from '@/lib/live';
+import { splitAtAntimeridian } from '@/lib/map-geo';
 import { mapTileConfig } from '@/lib/map-tiles';
 import { legStateLabels, type LegState, type TourLeg } from '@/lib/tours';
 
@@ -130,16 +131,20 @@ export function TourMap({
       const done = state === 'accepted';
       const arc = greatCirclePoints(leg.origin.latitude, leg.origin.longitude, leg.destination.latitude, leg.destination.longitude, 32);
       const path = (pairCount.get(pairKey(leg)) ?? 1) > 1 ? bowPath(arc, 0.12) : arc;
-      L.polyline(path, { color: '#0b1220', weight: done ? 8 : 6, opacity: 0.55, interactive: false }).addTo(layer);
-      const line = L.polyline(path, { color: stroke, weight: done ? 5 : 3.5, opacity: 0.95, dashArray: state === 'open' || state === 'repeat' ? '7 6' : undefined }).addTo(layer);
-      line.bindTooltip(
-        `<strong>Leg ${leg.leg_number}</strong> · ${escapeHtml(leg.origin.icao)} → ${escapeHtml(leg.destination.icao)} · ${leg.distance_nm} NM` +
-          (state ? `<br>${escapeHtml(legStateLabels[state])}` : ''),
-        { sticky: true, className: 'lam-tip' },
-      );
-      line.on('click', () => selectRef.current?.(leg.id));
+      // Los aeropuertos se comparten entre legs y se quedan en [−180, 180]: un leg que cruza
+      // el meridiano 180 se dibuja en dos tramos que llegan al borde (ver lib/map-geo.ts).
+      for (const piece of splitAtAntimeridian(path)) {
+        L.polyline(piece, { color: '#0b1220', weight: done ? 8 : 6, opacity: 0.55, interactive: false }).addTo(layer);
+        const line = L.polyline(piece, { color: stroke, weight: done ? 5 : 3.5, opacity: 0.95, dashArray: state === 'open' || state === 'repeat' ? '7 6' : undefined }).addTo(layer);
+        line.bindTooltip(
+          `<strong>Leg ${leg.leg_number}</strong> · ${escapeHtml(leg.origin.icao)} → ${escapeHtml(leg.destination.icao)} · ${leg.distance_nm} NM` +
+            (state ? `<br>${escapeHtml(legStateLabels[state])}` : ''),
+          { sticky: true, className: 'lam-tip' },
+        );
+        line.on('click', () => selectRef.current?.(leg.id));
+      }
       const mid = path[Math.floor(path.length / 2)]!;
-      L.marker(mid, {
+      L.marker([mid[0], splitAtAntimeridian([mid])[0]![0]![1]], {
         interactive: false,
         zIndexOffset: done ? 1000 : 0,
         icon: L.divIcon({

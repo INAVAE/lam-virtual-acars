@@ -505,6 +505,7 @@ export const ticketModules = [
 
 /** Cambios del manual y de la plataforma, el más reciente primero. */
 export const MANUAL_CHANGES: [date: string, text: string][] = [
+  ['2026-12-30', 'Mapas: los vuelos que cruzan el meridiano 180 (por ejemplo, por el Polo Norte hacia Asia) se dibujan de corrido, sin la línea recta que atravesaba todo el mapa. Aplica al PIREP, Live Flights, Tours y Eventos.'],
   ['2026-12-05', 'LAM ACARS funciona también con MSFS 2020: el conector detecta qué simulador está abierto y usa su SimConnect; el PIREP muestra con cuál se voló.'],
   ['2026-11-30', 'PIREP: la lista es más compacta (folio y fecha juntos, callsign y etiqueta del tour en una línea) y se desplaza dentro de su recuadro con el encabezado fijo, así la barra horizontal queda a la vista sin bajar hasta el final.'],
   ['2026-11-30', 'Recordatorio por correo 3 horas antes de cada entrenamiento y avisos para instructores: inscripciones nuevas por confirmar y lista de confirmados antes de empezar (Settings → Avisos por correo → «Si impartes entrenamientos»).'],

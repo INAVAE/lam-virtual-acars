@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   formatWind,
   formatWindComponents,
@@ -18,6 +18,7 @@ import { mapTileConfig } from '@/lib/map-tiles';
 import { useTimePrefs } from '@/lib/time-context';
 import { phaseLabel } from '@/lib/phases';
 import { isLabeledFix, type RouteFix } from '@/lib/map-layers';
+import { nearLongitude, unwrapPath, unwrapTrack } from '@/lib/map-geo';
 
 export interface MapAirport {
   icao: string;
@@ -74,7 +75,20 @@ function pointSummary(p: AnalysisPoint, time: TimeFormat): string {
  * Mapa interactivo de la traza (Leaflet): tramos coloreados por fase o por
  * altitud, aeropuertos, eventos y el punto activo sincronizado con las gráficas.
  */
-export function FlightMap({ points, times, markers, airports, windIndices = [], colorMode, activeIndex, onHover, onSelect, theme, focus, height, route }: FlightMapProps) {
+export function FlightMap({ points: rawPoints, times, markers, airports, windIndices = [], colorMode, activeIndex, onHover, onSelect, theme, focus, height, route }: FlightMapProps) {
+  // Longitudes de corrido: al cruzar el meridiano 180 la línea sigue al otro
+  // lado en vez de atravesar todo el mapa (ver lib/map-geo.ts).
+  const points = useMemo(() => unwrapTrack(rawPoints), [rawPoints]);
+  const startLon = points[0]?.longitude;
+  const endLon = points[points.length - 1]?.longitude;
+  // Aeropuertos en la copia del mapa donde empieza (salida) o termina (destino y llegada) la traza.
+  const airportLon = useCallback(
+    (a: MapAirport) => {
+      const ref = a.role === 'origin' ? startLon : endLon;
+      return ref === undefined ? a.longitude : nearLongitude(a.longitude, ref);
+    },
+    [startLon, endLon],
+  );
   const { dual } = useTimePrefs();
   const timeText = useCallback<TimeFormat>(
     (value) => {
@@ -149,16 +163,20 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
     if (!route || route.length < 2) return;
     const from = airports.find((a) => a.role === 'origin');
     const to = airports.find((a) => a.role === 'destination');
+    const fixes = unwrapPath(
+      route.map((x) => [x.lat, x.lon] as [number, number]),
+      from ? airportLon(from) : startLon,
+    );
     const latlngs: L.LatLngTuple[] = [
-      ...(from ? [[from.latitude, from.longitude] as L.LatLngTuple] : []),
-      ...route.map((x) => [x.lat, x.lon] as L.LatLngTuple),
-      ...(to ? [[to.latitude, to.longitude] as L.LatLngTuple] : []),
+      ...(from ? [[from.latitude, airportLon(from)] as L.LatLngTuple] : []),
+      ...fixes,
+      ...(to && fixes.length > 0 ? [[to.latitude, nearLongitude(to.longitude, fixes[fixes.length - 1]![1])] as L.LatLngTuple] : []),
     ];
     L.polyline(latlngs, { color: theme === 'dark' ? '#000' : '#fff', weight: 4, opacity: 0.35, interactive: false }).addTo(group);
     L.polyline(latlngs, { color: '#a78bfa', weight: 2, opacity: 0.95, dashArray: '7 6', interactive: false }).addTo(group);
-    for (const x of route) {
-      if (!isLabeledFix(x) || x.ident === from?.icao || x.ident === to?.icao) continue;
-      L.marker([x.lat, x.lon], {
+    route.forEach((x, i) => {
+      if (!isLabeledFix(x) || x.ident === from?.icao || x.ident === to?.icao) return;
+      L.marker([x.lat, fixes[i]![1]], {
         icon: L.divIcon({ className: '', html: `<div class="lam-fix"><span></span>${escapeHtml(x.ident)}</div>`, iconSize: [0, 0] }),
         keyboard: false,
       })
@@ -168,8 +186,8 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
           offset: [0, -6],
         })
         .addTo(group);
-    }
-  }, [route, airports, theme]);
+    });
+  }, [route, airports, theme, airportLon, startLon]);
 
   // Traza
   useEffect(() => {
@@ -205,7 +223,7 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
 
     for (const a of airports) {
       const tone = a.role === 'origin' ? 'lam-ap-origin' : a.role === 'arrival' ? 'lam-ap-arrival' : 'lam-ap-destination';
-      L.marker([a.latitude, a.longitude], {
+      L.marker([a.latitude, airportLon(a)], {
         icon: L.divIcon({ className: '', html: `<div class="lam-ap ${tone}"><span></span>${escapeHtml(a.icao)}</div>`, iconSize: [0, 0] }),
         keyboard: false,
       })
@@ -220,11 +238,14 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
     for (const m of markers) {
       let lat = m.latitude;
       let lon = m.longitude;
+      const near = nearestIndexByTime(times, m.time);
       if (lat === null || lon === null) {
-        const i = nearestIndexByTime(times, m.time);
-        if (i < 0) continue;
-        lat = points[i]!.latitude;
-        lon = points[i]!.longitude;
+        if (near < 0) continue;
+        lat = points[near]!.latitude;
+        lon = points[near]!.longitude;
+      } else if (near >= 0) {
+        // En la misma copia del mapa que la traza.
+        lon = nearLongitude(lon, points[near]!.longitude);
       }
       L.marker([lat, lon], {
         icon: L.divIcon({
@@ -247,7 +268,7 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
         })
         .addTo(group);
     }
-  }, [airports, markers, points, times, timeText]);
+  }, [airports, markers, points, times, timeText, airportLon]);
 
   // Flechas de viento a lo largo de la ruta (hacia donde sopla, con su velocidad)
   useEffect(() => {
@@ -319,8 +340,8 @@ export function FlightMap({ points, times, markers, airports, windIndices = [], 
       return;
     }
     const airport = airports.find((a) => a.role === focus.target);
-    if (airport) map.setView([airport.latitude, airport.longitude], 14);
-  }, [focus, airports, points]);
+    if (airport) map.setView([airport.latitude, airportLon(airport)], 14);
+  }, [focus, airports, points, airportLon]);
 
   return <div ref={containerRef} className="lam-map w-full rounded-md border border-line" style={{ height }} role="region" aria-label="Mapa de la trayectoria" />;
 }

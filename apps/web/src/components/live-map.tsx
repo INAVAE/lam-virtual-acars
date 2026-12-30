@@ -10,6 +10,7 @@ import {
   formatWind,
   formatWindComponents,
   nearestIndexByPosition,
+  nearestIndexByTime,
   phaseColor,
   pointWind,
   segmentsBy,
@@ -17,6 +18,7 @@ import {
 } from '@/lib/flight-analysis';
 import { formatNumber } from '@/lib/format';
 import { ageSeconds, ARRIVED_PHASES, extrapolate, greatCirclePoints, STALE_SECONDS, type LiveTrace } from '@/lib/live';
+import { nearLongitude, unwrapPath, unwrapTrack } from '@/lib/map-geo';
 import {
   facilityColors,
   firFor,
@@ -317,7 +319,8 @@ export function LiveMap({
       const f = byId.get(id);
       if (!f) continue;
       const trace = traces[id];
-      const points = trace?.points ?? [];
+      // De corrido a través del meridiano 180, con el final junto al avión (ver lib/map-geo.ts).
+      const points = unwrapTrack(trace?.points ?? [], 'end');
       const key = `${points.length}|${trace?.events.length ?? 0}|${theme}`;
       const existing = layers.get(id);
       if (existing?.key === key) continue;
@@ -325,11 +328,13 @@ export function LiveMap({
       const group = L.layerGroup();
 
       // Aeropuertos del vuelo
-      for (const [a, tone, role] of [
-        [f.origin, 'lam-ap-origin', 'Salida'],
-        [f.destination, 'lam-ap-destination', 'Destino'],
+      const startLon = points[0]?.longitude;
+      const hereLon = f.position?.longitude ?? points[points.length - 1]?.longitude;
+      for (const [a, tone, role, ref] of [
+        [f.origin, 'lam-ap-origin', 'Salida', startLon],
+        [f.destination, 'lam-ap-destination', 'Destino', hereLon],
       ] as const) {
-        L.marker([a.latitude, a.longitude], {
+        L.marker([a.latitude, ref === undefined ? a.longitude : nearLongitude(a.longitude, ref)], {
           icon: L.divIcon({ className: '', html: `<div class="lam-ap ${tone}"><span></span>${escapeHtml(a.icao)}</div>`, iconSize: [0, 0] }),
           keyboard: false,
         })
@@ -356,9 +361,11 @@ export function LiveMap({
           })
           .addTo(group);
         // Eventos del vuelo (calzos, despegue, motores, APU, actitud…)
+        const times = points.map((p) => Date.parse(p.sampled_at));
         for (const m of eventMarkers(trace?.events ?? [])) {
           if (m.latitude === null || m.longitude === null) continue;
-          L.marker([m.latitude, m.longitude], {
+          const near = nearestIndexByTime(times, m.time);
+          L.marker([m.latitude, near >= 0 ? nearLongitude(m.longitude, points[near]!.longitude) : m.longitude], {
             icon: L.divIcon({ className: '', html: `<div class="lam-ev lam-ev-sm" style="--ev:${m.color}">${escapeHtml(m.glyph)}</div>`, iconSize: [16, 16], iconAnchor: [8, 8] }),
             keyboard: false,
           })
@@ -401,7 +408,7 @@ export function LiveMap({
       // Tramo entre el último punto de la traza y la posición actual (aún no llega en el lote).
       const link: L.LatLngExpression[] = last
         ? [
-            [last.latitude, last.longitude],
+            [last.latitude, nearLongitude(last.longitude, at.longitude)],
             [at.latitude, at.longitude],
           ]
         : [];
@@ -435,21 +442,23 @@ export function LiveMap({
       const f = byId.get(id);
       const fixes = routes[id];
       if (!f || !fixes || fixes.length < 2) continue;
-      const key = `${fixes.length}|${fixes[0]!.ident}|${fixes[fixes.length - 1]!.ident}|${theme}`;
+      // La ruta empieza en la copia del mapa donde empieza la traza (si ya cruzó el meridiano 180).
+      const tracePoints = traces[id]?.points ?? [];
+      const startLon = unwrapTrack(tracePoints, 'end')[0]?.longitude;
+      const key = `${fixes.length}|${fixes[0]!.ident}|${fixes[fixes.length - 1]!.ident}|${theme}|${Math.round(startLon ?? 0)}`;
       const existing = groups.get(id);
       if (existing?.key === key) continue;
       if (existing) parent.removeLayer(existing.group);
       const group = L.layerGroup();
-      const latlngs: L.LatLngExpression[] = [
-        [f.origin.latitude, f.origin.longitude],
-        ...fixes.map((x) => [x.lat, x.lon] as L.LatLngTuple),
-        [f.destination.latitude, f.destination.longitude],
-      ];
+      const latlngs = unwrapPath(
+        [[f.origin.latitude, f.origin.longitude], ...fixes.map((x) => [x.lat, x.lon] as [number, number]), [f.destination.latitude, f.destination.longitude]],
+        startLon,
+      );
       L.polyline(latlngs, { color: theme === 'dark' ? '#000' : '#fff', weight: 4, opacity: 0.35, interactive: false }).addTo(group);
       L.polyline(latlngs, { color: ROUTE_COLOR, weight: 2, opacity: 0.95, dashArray: '7 6', interactive: false }).addTo(group);
-      for (const x of fixes) {
-        if (!isLabeledFix(x) || x.ident === f.origin.icao || x.ident === f.destination.icao) continue;
-        L.marker([x.lat, x.lon], {
+      fixes.forEach((x, i) => {
+        if (!isLabeledFix(x) || x.ident === f.origin.icao || x.ident === f.destination.icao) return;
+        L.marker([x.lat, latlngs[i + 1]![1]], {
           icon: L.divIcon({ className: '', html: `<div class="lam-fix"><span></span>${escapeHtml(x.ident)}</div>`, iconSize: [0, 0] }),
           keyboard: false,
         })
@@ -459,11 +468,11 @@ export function LiveMap({
             offset: [0, -6],
           })
           .addTo(group);
-      }
+      });
       group.addTo(parent);
       groups.set(id, { group, key });
     }
-  }, [flights, selectedIds, routes, showRoutes, theme]);
+  }, [flights, selectedIds, routes, showRoutes, theme, traces]);
 
   // Radar de precipitación (RainViewer, uso personal y educativo; crédito en el mapa).
   useEffect(() => {

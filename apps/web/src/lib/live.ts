@@ -2,6 +2,7 @@
  * Utilidades del mapa en vivo y del Operations Center: progreso del vuelo,
  * tiempo estimado, posición estimada entre lecturas y textos de las alertas.
  */
+import { unwrapPath } from '@/lib/map-geo';
 import type { LiveAlert, LiveFlight, LivePosition } from '@lam/shared-types';
 import type { AnalysisEvent, AnalysisPoint } from './flight-analysis';
 
@@ -215,7 +216,8 @@ export function greatCirclePoints(lat1: number, lon1: number, lat2: number, lon2
     const z = a * Math.sin(p1) + b * Math.sin(p2);
     out.push([Math.atan2(z, Math.sqrt(x * x + y * y)) / r, Math.atan2(y, x) / r]);
   }
-  return out;
+  // De corrido a través del meridiano 180, empezando en la longitud de salida.
+  return unwrapPath(out, lon1);
 }
 
 const ALERT_TEXT: Record<LiveAlert['code'], (a: LiveAlert) => string> = {

@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { greatCirclePoints } from '@/lib/live';
+import { nearLongitude } from '@/lib/map-geo';
 import { mapTileConfig } from '@/lib/map-tiles';
 import type { TourAirport } from '@/lib/tours';
 
@@ -63,23 +64,28 @@ export function EventMap({ origin, destination, color, theme, height = '300px' }
     const layer = layerRef.current;
     if (!map || !layer) return;
     layer.clearLayers();
+    // Con salida y llegada, la llegada va en la copia del mapa donde termina la ruta (de corrido
+    // a través del meridiano 180, ver lib/map-geo.ts).
+    let destinationLon = destination?.longitude;
     if (origin && destination) {
       const path = greatCirclePoints(origin.latitude, origin.longitude, destination.latitude, destination.longitude, 40);
+      destinationLon = path[path.length - 1]![1];
       L.polyline(path, { color: '#0b1220', weight: 6, opacity: 0.55, interactive: false }).addTo(layer);
       L.polyline(path, { color, weight: 3.5, opacity: 0.95, interactive: false }).addTo(layer);
     }
     const points: [TourAirport, string][] = [];
     if (origin) points.push([origin, destination ? 'Salida' : 'Salida de todos']);
     if (destination) points.push([destination, origin ? 'Llegada' : 'Llegada de todos']);
+    const lonOf = (a: TourAirport) => (a === destination && destinationLon !== undefined ? nearLongitude(a.longitude, destinationLon) : a.longitude);
     for (const [a, role] of points) {
-      L.circleMarker([a.latitude, a.longitude], { radius: 7, color: '#0b1220', weight: 2, fillColor: color, fillOpacity: 1 })
+      L.circleMarker([a.latitude, lonOf(a)], { radius: 7, color: '#0b1220', weight: 2, fillColor: color, fillOpacity: 1 })
         .bindTooltip(`<strong>${escapeHtml(a.icao)}</strong> · ${escapeHtml(role)}`, { permanent: true, direction: 'right', offset: [8, 0], className: 'lam-tip' })
         .addTo(layer);
     }
     const first = points[0]?.[0];
     fitRef.current =
       points.length === 2
-        ? () => map.fitBounds(L.latLngBounds(points.map(([a]) => [a.latitude, a.longitude] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 7, animate: false })
+        ? () => map.fitBounds(L.latLngBounds(points.map(([a]) => [a.latitude, lonOf(a)] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 7, animate: false })
         : first
           ? () => map.setView([first.latitude, first.longitude], 5, { animate: false })
           : null;
